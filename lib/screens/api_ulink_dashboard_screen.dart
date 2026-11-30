@@ -17,6 +17,11 @@ import 'ulink_device_picker_screen.dart';
 import 'ulink_login_screen.dart';
 import 'ulink_wifi_provisioning_screen.dart';
 
+List<ApiUlink> _uniqueByUcode(List<ApiUlink> ulinks) {
+  final seen = <String>{};
+  return ulinks.where((ulink) => seen.add(ulink.uCode)).toList(growable: false);
+}
+
 class ApiSiDashboardScreen extends StatefulWidget {
   const ApiSiDashboardScreen({
     super.key,
@@ -38,6 +43,7 @@ class _ApiSiDashboardScreenState extends State<ApiSiDashboardScreen> {
   bool _refreshing = false;
   ApiCompany? _selectedCompany;
   ApiUlink? _selectedStock;
+  bool _selectedStockIsAttachCandidate = false;
   UlinkAppType? _selectedAppType;
   UlinkFlashStage? _flashStage;
   UlinkSettingsClient? _flashedSettingsClient;
@@ -62,10 +68,12 @@ class _ApiSiDashboardScreenState extends State<ApiSiDashboardScreen> {
     }
   }
 
-  List<ApiUlink> get _eligibleStock => _login.ulinksInStock
-      .where((ulink) => ulink.uif != true)
-      .where((ulink) => UlinkFlashProtocol.isValidUcode(ulink.uCode))
-      .toList();
+  List<ApiUlink> get _eligibleStock => _uniqueByUcode(
+    _login.ulinksInStock
+        .where((ulink) => ulink.uif != true)
+        .where((ulink) => UlinkFlashProtocol.isValidUcode(ulink.uCode))
+        .toList(),
+  );
 
   bool get _canFlash =>
       !_refreshing &&
@@ -74,9 +82,9 @@ class _ApiSiDashboardScreenState extends State<ApiSiDashboardScreen> {
       _selectedStock != null &&
       _selectedAppType != null;
 
-  Future<void> _refreshLoginData() async {
+  Future<bool> _refreshLoginData() async {
     final password = await _askForPassword(context);
-    if (password == null || !mounted) return;
+    if (password == null || !mounted) return false;
     setState(() => _refreshing = true);
     try {
       final username =
@@ -90,10 +98,15 @@ class _ApiSiDashboardScreenState extends State<ApiSiDashboardScreen> {
       );
       if (mounted) {
         final selectedStockId = _selectedStock?.uid;
+        final selectedStockWasAttachCandidate = _selectedStockIsAttachCandidate;
         final selectedCompanyId = _selectedCompany?.cid;
         setState(() {
           _login = refreshed;
-          _selectedStock = _stockWithId(selectedStockId);
+          _selectedStock = selectedStockWasAttachCandidate
+              ? _stockWithId(selectedStockId)
+              : null;
+          _selectedStockIsAttachCandidate =
+              selectedStockWasAttachCandidate && _selectedStock != null;
           _selectedCompany = _companyWithId(selectedCompanyId);
           _companyUlinks = _selectedCompany == null
               ? null
@@ -101,8 +114,10 @@ class _ApiSiDashboardScreenState extends State<ApiSiDashboardScreen> {
           _selectDevelopmentTestUcodeIfAvailable();
         });
       }
+      return true;
     } on UlinkApiException catch (error) {
       if (mounted) _showError(error.message);
+      return false;
     } finally {
       if (mounted) setState(() => _refreshing = false);
     }
@@ -158,24 +173,24 @@ class _ApiSiDashboardScreenState extends State<ApiSiDashboardScreen> {
           builder: (dialogContext) => Theme(
             data: _dashboardTheme(context),
             child: AlertDialog(
-            title: const Text('Flash U-Link?'),
-            content: Text(
-              'Company: ${company.cName}\n'
-              'U-Link UCode: ${stock.uCode}\n'
-              'U-Link ID / UID: ${stock.uid}\n'
-              'Deployment type: ${appType.label}\n\n'
-              'Warning: UCode flashing is write-once unless explicitly unflashed.',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext, false),
-                child: const Text('Cancel'),
+              title: const Text('Flash Ulink?'),
+              content: Text(
+                'Company: ${company.cName}\n'
+                'Ulink UCode: ${stock.uCode}\n'
+                'Ulink ID / UID: ${stock.uid}\n'
+                'Deployment type: ${appType.label}\n\n'
+                'Warning: UCode flashing is write-once unless explicitly unflashed.',
               ),
-              FilledButton(
-                onPressed: () => Navigator.pop(dialogContext, true),
-                child: const Text('Flash'),
-              ),
-            ],
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext, false),
+                  child: const Text('Cancel'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(dialogContext, true),
+                  child: const Text('Flash'),
+                ),
+              ],
             ),
           ),
         ) ??
@@ -205,18 +220,16 @@ class _ApiSiDashboardScreenState extends State<ApiSiDashboardScreen> {
       setState(() {
         _flashedSettingsClient = result.settingsClient;
         _selectedStock = null;
+        _selectedStockIsAttachCandidate = false;
         _selectedAppType = null;
         _companyUlinks = Future<List<ApiUlink>>.value(result.companyUlinks);
-        _login = ApiLoginResult(
-          session: _login.session,
-          companies: _login.companies,
-          ulinks: result.companyUlinks,
-          ulinksInStock: _login.ulinksInStock
-              .where((item) => item.uid != stock.uid)
-              .toList(growable: false),
-        );
       });
       await const AcknowledgementSoundService().play();
+      await _refreshAfterWorkflow(
+        company: company,
+        ulink: stock,
+        shouldBeAssignedAndFlashed: true,
+      );
     } on UlinkFlashException catch (error) {
       if (mounted) setState(() => _flashError = error.message);
     } catch (_) {
@@ -263,6 +276,7 @@ class _ApiSiDashboardScreenState extends State<ApiSiDashboardScreen> {
       assignedCount: assignedCount,
       selectedCompany: _selectedCompany,
       selectedStock: _selectedStock,
+      selectedStockIsAttachCandidate: _selectedStockIsAttachCandidate,
       selectedAppType: _selectedAppType,
       flashStage: _flashStage,
       flashError: _flashError,
@@ -271,7 +285,9 @@ class _ApiSiDashboardScreenState extends State<ApiSiDashboardScreen> {
       session: _login.session,
       repository: widget.repository,
       loginPreferences: widget.loginPreferences,
-      onRefresh: _refreshLoginData,
+      onRefresh: () async {
+        await _refreshLoginData();
+      },
       onLogout: _logout,
       onOpenSettings: () => Navigator.of(context).push(
         MaterialPageRoute<void>(
@@ -291,12 +307,17 @@ class _ApiSiDashboardScreenState extends State<ApiSiDashboardScreen> {
         ),
       ),
       onCompanySelected: _selectCompany,
-      onStockSelected: (stock) => setState(() => _selectedStock = stock),
+      onStockSelected: (stock) => setState(() {
+        _selectedStock = stock;
+        _selectedStockIsAttachCandidate = false;
+      }),
       onAppTypeSelected: (type) => setState(() => _selectedAppType = type),
       onFlash: _flashSelectedUlink,
       onOpenFlashedSettings: _openFlashedSettings,
       onAssignedChanged: _setAssignedUlinks,
+      onUnflashCompleted: _handleUnflashCompleted,
       onRetryAssigned: _reloadSelectedCompany,
+      onAttachFlash: _startAttachFlash,
     );
   }
 
@@ -304,28 +325,89 @@ class _ApiSiDashboardScreenState extends State<ApiSiDashboardScreen> {
     setState(() {
       _selectedCompany = company;
       _selectedStock = null;
+      _selectedStockIsAttachCandidate = false;
       _selectedAppType = null;
       _companyUlinks = _loadCompanyUlinks(company);
     });
   }
 
-  Future<List<ApiUlink>> _loadCompanyUlinks(ApiCompany company) =>
-      widget.repository.getCompanyUlinks(
-        userId: _login.session.userId,
-        companyId: company.cid,
-      );
+  void _startAttachFlash(ApiCompany company, ApiUlink stock) {
+    setState(() {
+      _selectedCompany = company;
+      _selectedStock = stock;
+      _selectedStockIsAttachCandidate = true;
+      _selectedAppType = null;
+      _companyUlinks = _loadCompanyUlinks(company);
+    });
+  }
+
+  Future<List<ApiUlink>> _loadCompanyUlinks(ApiCompany company) => widget
+      .repository
+      .getCompanyUlinks(userId: _login.session.userId, companyId: company.cid);
 
   void _setAssignedUlinks(List<ApiUlink> ulinks) {
     if (!mounted) return;
     setState(() {
       _companyUlinks = Future<List<ApiUlink>>.value(ulinks);
-      _login = ApiLoginResult(
-        session: _login.session,
-        companies: _login.companies,
-        ulinks: ulinks,
-        ulinksInStock: _login.ulinksInStock,
-      );
     });
+  }
+
+  Future<void> _handleUnflashCompleted(
+    ApiUlink ulink,
+    List<ApiUlink> companyUlinks,
+  ) async {
+    _setAssignedUlinks(companyUlinks);
+    final company = _selectedCompany;
+    if (company == null) return;
+    await _refreshAfterWorkflow(
+      company: company,
+      ulink: ulink,
+      shouldBeAssignedAndFlashed: false,
+    );
+  }
+
+  Future<void> _refreshAfterWorkflow({
+    required ApiCompany company,
+    required ApiUlink ulink,
+    required bool shouldBeAssignedAndFlashed,
+  }) async {
+    final refreshed = await _refreshLoginData();
+    if (!mounted) return;
+    if (!refreshed) {
+      _reloadSelectedCompany();
+      _showInfo(
+        'The Ulink operation completed. Global stock and Company count verification is pending because dashboard refresh was cancelled.',
+      );
+      return;
+    }
+    final companyUlinks = _companyUlinks;
+    if (companyUlinks == null) return;
+    try {
+      final latestCompanyUlinks = await companyUlinks;
+      if (!mounted) return;
+      setState(
+        () =>
+            _companyUlinks = Future<List<ApiUlink>>.value(latestCompanyUlinks),
+      );
+      final assignedAndFlashed = latestCompanyUlinks.any(
+        (item) => item.uid == ulink.uid && item.uif == true,
+      );
+      final inStock = _eligibleStock.any((item) => item.uid == ulink.uid);
+      final matchesExpectedState = shouldBeAssignedAndFlashed
+          ? assignedAndFlashed && !inStock
+          : !assignedAndFlashed && inStock;
+      if (!matchesExpectedState) {
+        _showInfo(
+          'The Ulink operation completed, but the server lists did not update as expected. Refresh and contact the administrator if the issue continues.',
+        );
+      }
+    } on UlinkApiException {
+      if (mounted) {
+        _showInfo(
+          'The Ulink operation completed, but the server lists did not update as expected. Refresh and contact the administrator if the issue continues.',
+        );
+      }
+    }
   }
 
   void _reloadSelectedCompany() {
@@ -333,6 +415,10 @@ class _ApiSiDashboardScreenState extends State<ApiSiDashboardScreen> {
     if (company == null) return;
     setState(() => _companyUlinks = _loadCompanyUlinks(company));
   }
+
+  void _showInfo(String message) => ScaffoldMessenger.of(
+    context,
+  ).showSnackBar(SnackBar(content: Text(message)));
 
   // ignore: unused_element
   Widget _legacyBuild(BuildContext context) {
@@ -1472,23 +1558,23 @@ Future<String?> _askForPassword(
     builder: (dialogContext) => Theme(
       data: _dashboardTheme(context),
       child: AlertDialog(
-      title: Text(title),
-      content: TextField(
-        controller: controller,
-        obscureText: true,
-        autofocus: true,
-        decoration: const InputDecoration(labelText: 'Password'),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(dialogContext),
-          child: const Text('Cancel'),
+        title: Text(title),
+        content: TextField(
+          controller: controller,
+          obscureText: true,
+          autofocus: true,
+          decoration: const InputDecoration(labelText: 'Password'),
         ),
-        FilledButton(
-          onPressed: () => Navigator.pop(dialogContext, controller.text),
-          child: Text(actionLabel),
-        ),
-      ],
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, controller.text),
+            child: Text(actionLabel),
+          ),
+        ],
       ),
     ),
   );

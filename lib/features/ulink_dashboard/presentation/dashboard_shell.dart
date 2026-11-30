@@ -39,6 +39,9 @@ class DashboardShell extends StatefulWidget {
     required this.onOpenFlashedSettings,
     required this.onAssignedChanged,
     required this.onRetryAssigned,
+    required this.selectedStockIsAttachCandidate,
+    required this.onAttachFlash,
+    required this.onUnflashCompleted,
   });
 
   final List<ApiCompany> companies;
@@ -65,6 +68,10 @@ class DashboardShell extends StatefulWidget {
   final VoidCallback onOpenFlashedSettings;
   final ValueChanged<List<ApiUlink>> onAssignedChanged;
   final VoidCallback onRetryAssigned;
+  final bool selectedStockIsAttachCandidate;
+  final void Function(ApiCompany company, ApiUlink stock) onAttachFlash;
+  final void Function(ApiUlink ulink, List<ApiUlink> companyUlinks)
+  onUnflashCompleted;
 
   @override
   State<DashboardShell> createState() => _DashboardShellState();
@@ -77,7 +84,8 @@ class _DashboardShellState extends State<DashboardShell> {
   Widget build(BuildContext context) {
     final systemBrightness = MediaQuery.platformBrightnessOf(context);
     final controller = Provider.of<ThemeController?>(context);
-    final brightness = controller?.effectiveBrightness(systemBrightness) ?? systemBrightness;
+    final brightness =
+        controller?.effectiveBrightness(systemBrightness) ?? systemBrightness;
     return Builder(
       builder: (context) {
         final theme = UlinkAppTheme.forBrightness(brightness);
@@ -91,38 +99,61 @@ class _DashboardShellState extends State<DashboardShell> {
               return AnnotatedRegion<SystemUiOverlayStyle>(
                 value: SystemUiOverlayStyle(
                   statusBarColor: theme.scaffoldBackgroundColor,
-                  statusBarIconBrightness: useLightIcons ? Brightness.light : Brightness.dark,
-                  statusBarBrightness: useLightIcons ? Brightness.dark : Brightness.light,
+                  statusBarIconBrightness: useLightIcons
+                      ? Brightness.light
+                      : Brightness.dark,
+                  statusBarBrightness: useLightIcons
+                      ? Brightness.dark
+                      : Brightness.light,
                   systemNavigationBarColor: theme.colorScheme.surface,
-                  systemNavigationBarIconBrightness: useLightIcons ? Brightness.light : Brightness.dark,
+                  systemNavigationBarIconBrightness: useLightIcons
+                      ? Brightness.light
+                      : Brightness.dark,
                 ),
                 child: Scaffold(
                   appBar: AppBar(
                     automaticallyImplyLeading: false,
-                    title: const Text('U-Link Dashboard'),
+                    title: const Text('Ulink Dashboard'),
                     actions: [
                       Semantics(
                         label: 'Refresh dashboard',
                         button: true,
-                        child: IconButton(onPressed: widget.onRefresh, tooltip: 'Refresh Session Data', icon: const Icon(Icons.refresh)),
+                        child: IconButton(
+                          onPressed: widget.onRefresh,
+                          tooltip: 'Refresh Session Data',
+                          icon: const Icon(Icons.refresh),
+                        ),
                       ),
                       Semantics(
-                        label: brightness == Brightness.dark ? 'Switch to light mode' : 'Switch to dark mode',
+                        label: brightness == Brightness.dark
+                            ? 'Switch to light mode'
+                            : 'Switch to dark mode',
                         button: true,
                         child: IconButton(
-                          tooltip: brightness == Brightness.dark ? 'Switch to light mode' : 'Switch to dark mode',
+                          tooltip: brightness == Brightness.dark
+                              ? 'Switch to light mode'
+                              : 'Switch to dark mode',
                           onPressed: () {
                             HapticFeedback.lightImpact();
                             controller?.toggle(systemBrightness);
                           },
                           icon: AnimatedSwitcher(
                             duration: const Duration(milliseconds: 250),
-                            transitionBuilder: (child, animation) => FadeTransition(
-                              opacity: animation,
-                              child: RotationTransition(turns: Tween<double>(begin: .75, end: 1).animate(animation), child: child),
-                            ),
+                            transitionBuilder: (child, animation) =>
+                                FadeTransition(
+                                  opacity: animation,
+                                  child: RotationTransition(
+                                    turns: Tween<double>(
+                                      begin: .75,
+                                      end: 1,
+                                    ).animate(animation),
+                                    child: child,
+                                  ),
+                                ),
                             child: Icon(
-                              brightness == Brightness.dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+                              brightness == Brightness.dark
+                                  ? Icons.light_mode_outlined
+                                  : Icons.dark_mode_outlined,
                               key: ValueKey(brightness),
                             ),
                           ),
@@ -131,7 +162,11 @@ class _DashboardShellState extends State<DashboardShell> {
                       Semantics(
                         label: 'Log out',
                         button: true,
-                        child: IconButton(onPressed: widget.onLogout, tooltip: 'Log out', icon: const Icon(Icons.logout)),
+                        child: IconButton(
+                          onPressed: widget.onLogout,
+                          tooltip: 'Log out',
+                          icon: const Icon(Icons.logout),
+                        ),
                       ),
                     ],
                   ),
@@ -148,9 +183,10 @@ class _DashboardShellState extends State<DashboardShell> {
                       ),
                       ProvisionScreen(
                         companies: widget.companies,
-                        eligibleStock: widget.stock,
                         selectedCompany: widget.selectedCompany,
                         selectedStock: widget.selectedStock,
+                        selectedStockIsAttachCandidate:
+                            widget.selectedStockIsAttachCandidate,
                         selectedAppType: widget.selectedAppType,
                         flashStage: widget.flashStage,
                         flashError: widget.flashError,
@@ -165,18 +201,47 @@ class _DashboardShellState extends State<DashboardShell> {
                         onFlash: widget.onFlash,
                         onOpenSettings: widget.onOpenFlashedSettings,
                         onAssignedChanged: widget.onAssignedChanged,
+                        onUnflashCompleted: widget.onUnflashCompleted,
                         onRetryAssigned: widget.onRetryAssigned,
                       ),
-                      const AttachDetachScreen(),
+                      AttachDetachScreen(
+                        companies: widget.companies,
+                        stock: widget.stock,
+                        selectedCompany: widget.selectedCompany,
+                        assignedUlinks: widget.assignedUlinks,
+                        session: widget.session,
+                        repository: widget.repository,
+                        loginPreferences: widget.loginPreferences,
+                        onCompanySelected: widget.onCompanySelected,
+                        onAttachFlash: (company, stock) {
+                          widget.onAttachFlash(company, stock);
+                          setState(() => _index = 1);
+                        },
+                        onUnflashCompleted: widget.onUnflashCompleted,
+                        onRetryAssigned: widget.onRetryAssigned,
+                      ),
                     ],
                   ),
                   bottomNavigationBar: NavigationBar(
                     selectedIndex: _index,
-                    onDestinationSelected: (index) => setState(() => _index = index),
+                    onDestinationSelected: (index) =>
+                        setState(() => _index = index),
                     destinations: const [
-                      NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
-                      NavigationDestination(icon: Icon(Icons.flash_on_outlined), selectedIcon: Icon(Icons.flash_on), label: 'Provision'),
-                      NavigationDestination(icon: Icon(Icons.link_outlined), selectedIcon: Icon(Icons.link), label: 'Attach / Detach'),
+                      NavigationDestination(
+                        icon: Icon(Icons.home_outlined),
+                        selectedIcon: Icon(Icons.home),
+                        label: 'Home',
+                      ),
+                      NavigationDestination(
+                        icon: Icon(Icons.flash_on_outlined),
+                        selectedIcon: Icon(Icons.flash_on),
+                        label: 'Provision',
+                      ),
+                      NavigationDestination(
+                        icon: Icon(Icons.link_outlined),
+                        selectedIcon: Icon(Icons.link),
+                        label: 'Attach / Detach',
+                      ),
                     ],
                   ),
                 ),

@@ -4,7 +4,12 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_tokens.dart';
 
 class AppCard extends StatelessWidget {
-  const AppCard({super.key, required this.child, this.accent = false, this.padding});
+  const AppCard({
+    super.key,
+    required this.child,
+    this.accent = false,
+    this.padding,
+  });
 
   final Widget child;
   final bool accent;
@@ -15,20 +20,28 @@ class AppCard extends StatelessWidget {
     final theme = Theme.of(context);
     final tokens = theme.extension<UlinkThemeTokens>()!;
     return Container(
-    padding: padding,
-    decoration: BoxDecoration(
-      color: theme.colorScheme.surface,
-      borderRadius: BorderRadius.circular(AppTokens.r16),
-      border: Border.all(
-        color: accent ? theme.colorScheme.primary.withValues(alpha: .55) : theme.colorScheme.outlineVariant,
+      padding: padding,
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(AppTokens.r16),
+        border: Border.all(
+          color: accent
+              ? theme.colorScheme.primary.withValues(alpha: .55)
+              : theme.colorScheme.outlineVariant,
+        ),
+        boxShadow: accent && tokens.glow.alpha > 0
+            ? [BoxShadow(color: tokens.glow, blurRadius: 18)]
+            : tokens.cardShadow.alpha > 0
+            ? [
+                BoxShadow(
+                  color: tokens.cardShadow,
+                  blurRadius: 16,
+                  offset: const Offset(0, 6),
+                ),
+              ]
+            : null,
       ),
-      boxShadow: accent && tokens.glow.alpha > 0
-          ? [BoxShadow(color: tokens.glow, blurRadius: 18)]
-          : tokens.cardShadow.alpha > 0
-          ? [BoxShadow(color: tokens.cardShadow, blurRadius: 16, offset: const Offset(0, 6))]
-          : null,
-    ),
-    child: child,
+      child: child,
     );
   }
 }
@@ -47,38 +60,47 @@ class StatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final resolvedColor = color ?? Theme.of(context).extension<UlinkThemeTokens>()!.textMuted;
+    final resolvedColor =
+        color ?? Theme.of(context).extension<UlinkThemeTokens>()!.textMuted;
     return Semantics(
-    label: label,
-    child: Container(
-      constraints: const BoxConstraints(minHeight: 28),
-      padding: const EdgeInsets.symmetric(horizontal: AppTokens.s8, vertical: AppTokens.s4),
-      decoration: BoxDecoration(
-        color: resolvedColor.withValues(alpha: .12),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: resolvedColor.withValues(alpha: .42)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 14, color: resolvedColor),
-          const SizedBox(width: AppTokens.s4),
-          Flexible(
-            child: Text(
-              label,
-              overflow: TextOverflow.ellipsis,
-              style: AppTokens.labelStyle.copyWith(color: resolvedColor),
+      label: label,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 28),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppTokens.s8,
+          vertical: AppTokens.s4,
+        ),
+        decoration: BoxDecoration(
+          color: resolvedColor.withValues(alpha: .12),
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: resolvedColor.withValues(alpha: .42)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 14, color: resolvedColor),
+            const SizedBox(width: AppTokens.s4),
+            Flexible(
+              child: Text(
+                label,
+                overflow: TextOverflow.ellipsis,
+                style: AppTokens.labelStyle.copyWith(color: resolvedColor),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
-    ),
     );
   }
 }
 
 class SectionHeader extends StatelessWidget {
-  const SectionHeader({super.key, required this.title, this.subtitle, this.trailing});
+  const SectionHeader({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.trailing,
+  });
 
   final String title;
   final String? subtitle;
@@ -95,7 +117,14 @@ class SectionHeader extends StatelessWidget {
             Text(title, style: Theme.of(context).textTheme.titleLarge),
             if (subtitle != null) ...[
               const SizedBox(height: AppTokens.s4),
-              Text(subtitle!, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).extension<UlinkThemeTokens>()!.textMuted)),
+              Text(
+                subtitle!,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(
+                    context,
+                  ).extension<UlinkThemeTokens>()!.textMuted,
+                ),
+              ),
             ],
           ],
         ),
@@ -106,7 +135,12 @@ class SectionHeader extends StatelessWidget {
 }
 
 class StatCard extends StatelessWidget {
-  const StatCard({super.key, required this.label, required this.value, required this.icon});
+  const StatCard({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.icon,
+  });
 
   final String label;
   final String value;
@@ -123,13 +157,29 @@ class StatCard extends StatelessWidget {
           Container(
             width: 32,
             height: 32,
-            decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary.withValues(alpha: .12), shape: BoxShape.circle),
-            child: Icon(icon, color: Theme.of(context).colorScheme.primary, size: 18),
+            decoration: BoxDecoration(
+              color: Theme.of(
+                context,
+              ).colorScheme.primary.withValues(alpha: .12),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              icon,
+              color: Theme.of(context).colorScheme.primary,
+              size: 18,
+            ),
           ),
           const Spacer(),
           Text(value, style: Theme.of(context).textTheme.headlineSmall),
           const SizedBox(height: 2),
-          Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppTokens.labelStyle.copyWith(color: Theme.of(context).extension<UlinkThemeTokens>()!.textMuted)),
+          Text(
+            label,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: AppTokens.labelStyle.copyWith(
+              color: Theme.of(context).extension<UlinkThemeTokens>()!.textMuted,
+            ),
+          ),
         ],
       ),
     ),
@@ -158,16 +208,26 @@ class PickerField extends StatelessWidget {
     child: Material(
       color: Theme.of(context).colorScheme.surface.withValues(alpha: 0),
       child: InkWell(
-        key: key,
         onTap: enabled ? onTap : null,
         borderRadius: BorderRadius.circular(AppTokens.r12),
         child: Container(
           constraints: const BoxConstraints(minHeight: 52),
-          padding: const EdgeInsets.symmetric(horizontal: AppTokens.s12, vertical: AppTokens.s8),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppTokens.s12,
+            vertical: AppTokens.s8,
+          ),
           decoration: BoxDecoration(
-            color: enabled ? Theme.of(context).extension<UlinkThemeTokens>()!.surfaceElevated : Theme.of(context).colorScheme.surface.withValues(alpha: .6),
+            color: enabled
+                ? Theme.of(
+                    context,
+                  ).extension<UlinkThemeTokens>()!.surfaceElevated
+                : Theme.of(context).colorScheme.surface.withValues(alpha: .6),
             borderRadius: BorderRadius.circular(AppTokens.r12),
-            border: Border.all(color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: enabled ? 1 : .45)),
+            border: Border.all(
+              color: Theme.of(
+                context,
+              ).colorScheme.outlineVariant.withValues(alpha: enabled ? 1 : .45),
+            ),
           ),
           child: Row(
             children: [
@@ -176,10 +236,24 @@ class PickerField extends StatelessWidget {
                   value ?? label,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: value == null ? TextStyle(color: Theme.of(context).extension<UlinkThemeTokens>()!.textMuted.withValues(alpha: enabled ? 1 : .55)) : null,
+                  style: value == null
+                      ? TextStyle(
+                          color: Theme.of(context)
+                              .extension<UlinkThemeTokens>()!
+                              .textMuted
+                              .withValues(alpha: enabled ? 1 : .55),
+                        )
+                      : null,
                 ),
               ),
-              Icon(Icons.expand_more, color: enabled ? Theme.of(context).colorScheme.primary : Theme.of(context).extension<UlinkThemeTokens>()!.textMuted),
+              Icon(
+                Icons.expand_more,
+                color: enabled
+                    ? Theme.of(context).colorScheme.primary
+                    : Theme.of(
+                        context,
+                      ).extension<UlinkThemeTokens>()!.textMuted,
+              ),
             ],
           ),
         ),
@@ -203,19 +277,30 @@ class SearchablePickerBottomSheet<T> extends StatefulWidget {
   final ValueChanged<T> onSelected;
 
   @override
-  State<SearchablePickerBottomSheet<T>> createState() => _SearchablePickerBottomSheetState<T>();
+  State<SearchablePickerBottomSheet<T>> createState() =>
+      _SearchablePickerBottomSheetState<T>();
 }
 
-class _SearchablePickerBottomSheetState<T> extends State<SearchablePickerBottomSheet<T>> {
+class _SearchablePickerBottomSheetState<T>
+    extends State<SearchablePickerBottomSheet<T>> {
   String _query = '';
 
   @override
   Widget build(BuildContext context) {
     final normalized = _query.trim().toLowerCase();
-    final items = widget.items.where((item) => widget.labelFor(item).toLowerCase().contains(normalized)).toList();
+    final items = widget.items
+        .where(
+          (item) => widget.labelFor(item).toLowerCase().contains(normalized),
+        )
+        .toList();
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(AppTokens.s16, AppTokens.s16, AppTokens.s16, AppTokens.s24),
+        padding: const EdgeInsets.fromLTRB(
+          AppTokens.s16,
+          AppTokens.s16,
+          AppTokens.s16,
+          AppTokens.s24,
+        ),
         child: SizedBox(
           height: MediaQuery.sizeOf(context).height * .68,
           child: Column(
@@ -225,12 +310,18 @@ class _SearchablePickerBottomSheetState<T> extends State<SearchablePickerBottomS
               TextField(
                 autofocus: true,
                 onChanged: (value) => setState(() => _query = value),
-                decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search'),
+                decoration: const InputDecoration(
+                  prefixIcon: Icon(Icons.search),
+                  hintText: 'Search',
+                ),
               ),
               const SizedBox(height: AppTokens.s12),
               Expanded(
                 child: items.isEmpty
-                    ? const EmptyState(icon: Icons.search_off_outlined, message: 'No matching items found.')
+                    ? const EmptyState(
+                        icon: Icons.search_off_outlined,
+                        message: 'No matching items found.',
+                      )
                     : ListView.separated(
                         itemCount: items.length,
                         separatorBuilder: (_, _) => const Divider(height: 1),
@@ -279,16 +370,38 @@ class StepCard extends StatelessWidget {
             children: [
               CircleAvatar(
                 radius: 14,
-                backgroundColor: completed ? Theme.of(context).colorScheme.primary : Theme.of(context).extension<UlinkThemeTokens>()!.surfaceElevated,
-                child: Icon(completed ? Icons.check : Icons.lock_outline, size: 16, color: completed ? Theme.of(context).colorScheme.onPrimary : Theme.of(context).extension<UlinkThemeTokens>()!.textMuted),
+                backgroundColor: completed
+                    ? Theme.of(context).colorScheme.primary
+                    : Theme.of(
+                        context,
+                      ).extension<UlinkThemeTokens>()!.surfaceElevated,
+                child: Icon(
+                  completed ? Icons.check : Icons.lock_outline,
+                  size: 16,
+                  color: completed
+                      ? Theme.of(context).colorScheme.onPrimary
+                      : Theme.of(
+                          context,
+                        ).extension<UlinkThemeTokens>()!.textMuted,
+                ),
               ),
               const SizedBox(width: AppTokens.s8),
-              Expanded(child: Text('$number. $title', style: Theme.of(context).textTheme.titleMedium)),
+              Expanded(
+                child: Text(
+                  '$number. $title',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
             ],
           ),
           if (summary != null) ...[
             const SizedBox(height: AppTokens.s4),
-            Text(summary!, style: AppTokens.labelStyle.copyWith(color: Theme.of(context).colorScheme.primary)),
+            Text(
+              summary!,
+              style: AppTokens.labelStyle.copyWith(
+                color: Theme.of(context).colorScheme.primary,
+              ),
+            ),
           ],
           const SizedBox(height: AppTokens.s12),
           IgnorePointer(ignoring: !unlocked, child: child),
@@ -329,13 +442,32 @@ class SelectableOptionCard extends StatelessWidget {
             constraints: const BoxConstraints(minHeight: 88),
             padding: const EdgeInsets.all(AppTokens.s12),
             decoration: BoxDecoration(
-              color: selected ? Theme.of(context).colorScheme.primary.withValues(alpha: .13) : Theme.of(context).extension<UlinkThemeTokens>()!.surfaceElevated,
+              color: selected
+                  ? Theme.of(context).colorScheme.primary.withValues(alpha: .13)
+                  : Theme.of(
+                      context,
+                    ).extension<UlinkThemeTokens>()!.surfaceElevated,
               borderRadius: BorderRadius.circular(AppTokens.r12),
-              border: Border.all(color: selected ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.outlineVariant),
+              border: Border.all(
+                color: selected
+                    ? Theme.of(context).colorScheme.primary
+                    : Theme.of(context).colorScheme.outlineVariant,
+              ),
             ),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
-              children: [Icon(icon, color: selected ? Theme.of(context).colorScheme.primary : Theme.of(context).extension<UlinkThemeTokens>()!.textMuted), const SizedBox(height: AppTokens.s8), Text(title)],
+              children: [
+                Icon(
+                  icon,
+                  color: selected
+                      ? Theme.of(context).colorScheme.primary
+                      : Theme.of(
+                          context,
+                        ).extension<UlinkThemeTokens>()!.textMuted,
+                ),
+                const SizedBox(height: AppTokens.s8),
+                Text(title),
+              ],
             ),
           ),
         ),
@@ -345,7 +477,13 @@ class SelectableOptionCard extends StatelessWidget {
 }
 
 class PrimaryActionButton extends StatelessWidget {
-  const PrimaryActionButton({super.key, required this.label, required this.onPressed, this.loading = false, this.icon = Icons.flash_on_outlined});
+  const PrimaryActionButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.loading = false,
+    this.icon = Icons.flash_on_outlined,
+  });
 
   final String label;
   final VoidCallback? onPressed;
@@ -356,23 +494,41 @@ class PrimaryActionButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = Theme.of(context).extension<UlinkThemeTokens>()!;
     return SizedBox(
-    width: double.infinity,
-    height: 52,
-    child: DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: onPressed == null ? null : LinearGradient(colors: [tokens.primaryGradientStart, tokens.primaryGradientEnd]),
-        borderRadius: BorderRadius.circular(AppTokens.r12),
-      ),
-      child: FilledButton.icon(
-        style: FilledButton.styleFrom(
-          backgroundColor: onPressed == null ? null : Theme.of(context).colorScheme.surface.withValues(alpha: 0),
-          foregroundColor: tokens.onPrimaryAction,
+      width: double.infinity,
+      height: 52,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: onPressed == null
+              ? null
+              : LinearGradient(
+                  colors: [
+                    tokens.primaryGradientStart,
+                    tokens.primaryGradientEnd,
+                  ],
+                ),
+          borderRadius: BorderRadius.circular(AppTokens.r12),
         ),
-        onPressed: loading ? null : onPressed,
-        icon: loading ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: tokens.onPrimaryAction)) : Icon(icon),
-        label: Text(label),
+        child: FilledButton.icon(
+          style: FilledButton.styleFrom(
+            backgroundColor: onPressed == null
+                ? null
+                : Theme.of(context).colorScheme.surface.withValues(alpha: 0),
+            foregroundColor: tokens.onPrimaryAction,
+          ),
+          onPressed: loading ? null : onPressed,
+          icon: loading
+              ? SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: tokens.onPrimaryAction,
+                  ),
+                )
+              : Icon(icon),
+          label: Text(label),
+        ),
       ),
-    ),
     );
   }
 }
@@ -389,7 +545,21 @@ class EmptyState extends StatelessWidget {
       padding: const EdgeInsets.all(AppTokens.s24),
       child: Column(
         mainAxisSize: MainAxisSize.min,
-        children: [Icon(icon, size: 36, color: Theme.of(context).extension<UlinkThemeTokens>()!.textMuted), const SizedBox(height: AppTokens.s12), Text(message, textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).extension<UlinkThemeTokens>()!.textMuted))],
+        children: [
+          Icon(
+            icon,
+            size: 36,
+            color: Theme.of(context).extension<UlinkThemeTokens>()!.textMuted,
+          ),
+          const SizedBox(height: AppTokens.s12),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: Theme.of(context).extension<UlinkThemeTokens>()!.textMuted,
+            ),
+          ),
+        ],
       ),
     ),
   );
@@ -407,11 +577,22 @@ class ErrorState extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.cloud_off_outlined, size: 36, color: Theme.of(context).extension<UlinkThemeTokens>()!.warning),
+          Icon(
+            Icons.cloud_off_outlined,
+            size: 36,
+            color: Theme.of(context).extension<UlinkThemeTokens>()!.warning,
+          ),
           const SizedBox(height: AppTokens.s12),
-          const Text('Unable to load this information. Please try again.', textAlign: TextAlign.center),
+          const Text(
+            'Unable to load this information. Please try again.',
+            textAlign: TextAlign.center,
+          ),
           const SizedBox(height: AppTokens.s12),
-          OutlinedButton.icon(onPressed: onRetry, icon: const Icon(Icons.refresh), label: const Text('Retry')),
+          OutlinedButton.icon(
+            onPressed: onRetry,
+            icon: const Icon(Icons.refresh),
+            label: const Text('Retry'),
+          ),
         ],
       ),
     ),
@@ -426,6 +607,9 @@ class SkeletonBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     height: height,
-    decoration: BoxDecoration(color: Theme.of(context).extension<UlinkThemeTokens>()!.surfaceElevated, borderRadius: BorderRadius.circular(AppTokens.r12)),
+    decoration: BoxDecoration(
+      color: Theme.of(context).extension<UlinkThemeTokens>()!.surfaceElevated,
+      borderRadius: BorderRadius.circular(AppTokens.r12),
+    ),
   );
 }

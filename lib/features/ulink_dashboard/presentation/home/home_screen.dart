@@ -33,21 +33,33 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final companies = widget.companies.where((company) => company.cName.toLowerCase().contains(_query.toLowerCase())).toList();
+    final companies = widget.companies
+        .where(
+          (company) =>
+              company.cName.toLowerCase().contains(_query.toLowerCase()),
+        )
+        .toList();
     final stock = _showAllStock ? widget.stock : widget.stock.take(3).toList();
     return RefreshIndicator(
       onRefresh: widget.onRefresh,
       child: ListView(
         key: const PageStorageKey('ulink-home-scroll'),
-        padding: const EdgeInsets.fromLTRB(AppTokens.s16, AppTokens.s16, AppTokens.s16, AppTokens.s24),
+        padding: const EdgeInsets.fromLTRB(
+          AppTokens.s16,
+          AppTokens.s16,
+          AppTokens.s16,
+          AppTokens.s24,
+        ),
         children: [
           Semantics(
-            label: 'Connect to U-Link Settings',
+            label: 'Connect to Ulink Settings',
             button: true,
             child: AppCard(
               accent: true,
               child: Material(
-                color: Theme.of(context).colorScheme.surface.withValues(alpha: 0),
+                color: Theme.of(
+                  context,
+                ).colorScheme.surface.withValues(alpha: 0),
                 child: InkWell(
                   onTap: widget.onOpenSettings,
                   borderRadius: BorderRadius.circular(AppTokens.r16),
@@ -58,22 +70,45 @@ class _HomeScreenState extends State<HomeScreen> {
                         Container(
                           width: 48,
                           height: 48,
-                          decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary.withValues(alpha: .12), shape: BoxShape.circle),
-                          child: Icon(Icons.bluetooth_searching, color: Theme.of(context).colorScheme.primary),
+                          decoration: BoxDecoration(
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.primary.withValues(alpha: .12),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            Icons.bluetooth_searching,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
                         ),
                         const SizedBox(width: AppTokens.s12),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('Connect to U-Link Settings', style: Theme.of(context).textTheme.titleMedium),
+                              Text(
+                                'Connect to Ulink Settings',
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
                               const SizedBox(height: AppTokens.s4),
-                              Text('Find a U-Link and manage its settings.', style: TextStyle(color: Theme.of(context).extension<UlinkThemeTokens>()!.textMuted)),
+                              Text(
+                                'Find a Ulink and manage its settings.',
+                                style: TextStyle(
+                                  color: Theme.of(
+                                    context,
+                                  ).extension<UlinkThemeTokens>()!.textMuted,
+                                ),
+                              ),
                             ],
                           ),
                         ),
                         const SizedBox(width: AppTokens.s8),
-                        const StatusChip(label: 'Disconnected', icon: Icons.bluetooth_disabled),
+                        const Flexible(
+                          child: StatusChip(
+                            label: 'Disconnected',
+                            icon: Icons.bluetooth_disabled,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -82,72 +117,145 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
           const SizedBox(height: AppTokens.s24),
-          const SectionHeader(title: 'Overview', subtitle: 'Provisioning inventory at a glance'),
+          const SectionHeader(
+            title: 'Overview',
+            subtitle: 'Provisioning inventory at a glance',
+          ),
           const SizedBox(height: AppTokens.s12),
           Row(
             children: [
-              Expanded(child: StatCard(label: 'Companies', value: '${widget.companies.length}', icon: Icons.apartment_outlined)),
+              Expanded(
+                child: StatCard(
+                  label: 'Companies',
+                  value: '${widget.companies.length}',
+                  icon: Icons.apartment_outlined,
+                ),
+              ),
               const SizedBox(width: AppTokens.s8),
-              Expanded(child: StatCard(label: 'In Stock', value: '${widget.stock.length}', icon: Icons.inventory_2_outlined)),
+              Expanded(
+                child: StatCard(
+                  label: 'In Stock',
+                  value: '${widget.stock.length}',
+                  icon: Icons.inventory_2_outlined,
+                ),
+              ),
               const SizedBox(width: AppTokens.s8),
-              Expanded(child: StatCard(label: 'Assigned U-Links', value: '${widget.assignedCount}', icon: Icons.hub_outlined)),
+              Expanded(
+                child: StatCard(
+                  label: 'Assigned Ulinks',
+                  value: '${widget.assignedCount}',
+                  icon: Icons.hub_outlined,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: AppTokens.s24),
-          const SectionHeader(title: 'Companies', subtitle: 'Open a company to view its U-Links and devices'),
+          const SectionHeader(
+            title: 'Companies',
+            subtitle: 'Open a Company to view its Ulinks and devices',
+          ),
           if (widget.companies.length > 5) ...[
             const SizedBox(height: AppTokens.s12),
             TextField(
               onChanged: (value) => setState(() => _query = value),
-              decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search companies'),
+              decoration: const InputDecoration(
+                prefixIcon: Icon(Icons.search),
+                hintText: 'Search companies',
+              ),
             ),
           ],
           const SizedBox(height: AppTokens.s8),
           if (companies.isEmpty)
-            const AppCard(child: EmptyState(icon: Icons.apartment_outlined, message: 'No companies are assigned to this System Integrator.')),
-          ...companies.map((company) => Padding(
-            padding: const EdgeInsets.only(top: AppTokens.s8),
-            child: AppCard(
-              child: ListTile(
-                contentPadding: const EdgeInsets.symmetric(horizontal: AppTokens.s16, vertical: AppTokens.s4),
-                title: Text(company.cName),
-                subtitle: Text(company.uCount == null ? 'U-Link count unavailable' : '${company.uCount} U-Links'),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    StatusChip(
-                      label: company.cia == null ? 'Status unknown' : company.cia! ? 'Active' : 'Inactive',
-                      icon: company.cia == true ? Icons.check_circle_outline : Icons.pause_circle_outline,
-                      color: company.cia == true ? Theme.of(context).extension<UlinkThemeTokens>()!.success : Theme.of(context).extension<UlinkThemeTokens>()!.warning,
-                    ),
-                    const Icon(Icons.chevron_right),
-                  ],
-                ),
-                onTap: () => widget.onOpenCompany(company),
+            const AppCard(
+              child: EmptyState(
+                icon: Icons.apartment_outlined,
+                message: 'No companies are assigned to this System Integrator.',
               ),
             ),
-          )),
+          ...companies.map(
+            (company) => Padding(
+              padding: const EdgeInsets.only(top: AppTokens.s8),
+              child: AppCard(
+                child: ListTile(
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: AppTokens.s16,
+                    vertical: AppTokens.s4,
+                  ),
+                  title: Text(company.cName),
+                  subtitle: Text(
+                    company.uCount == null
+                        ? 'Ulink count unavailable'
+                        : '${company.uCount} Ulinks',
+                  ),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      StatusChip(
+                        label: company.cia == null
+                            ? 'Status unknown'
+                            : company.cia!
+                            ? 'Active'
+                            : 'Inactive',
+                        icon: company.cia == true
+                            ? Icons.check_circle_outline
+                            : Icons.pause_circle_outline,
+                        color: company.cia == true
+                            ? Theme.of(
+                                context,
+                              ).extension<UlinkThemeTokens>()!.success
+                            : Theme.of(
+                                context,
+                              ).extension<UlinkThemeTokens>()!.warning,
+                      ),
+                      const Icon(Icons.chevron_right),
+                    ],
+                  ),
+                  onTap: () => widget.onOpenCompany(company),
+                ),
+              ),
+            ),
+          ),
           const SizedBox(height: AppTokens.s24),
           SectionHeader(
-            title: 'Stock U-Links',
+            title: 'Ulinks In Stock',
             subtitle: '${widget.stock.length} eligible records',
             trailing: widget.stock.length > 3
-                ? TextButton(onPressed: () => setState(() => _showAllStock = !_showAllStock), child: Text(_showAllStock ? 'Show less' : 'View all'))
+                ? TextButton(
+                    onPressed: () =>
+                        setState(() => _showAllStock = !_showAllStock),
+                    child: Text(_showAllStock ? 'Show less' : 'View all'),
+                  )
                 : null,
           ),
           const SizedBox(height: AppTokens.s8),
           if (stock.isEmpty)
-            const AppCard(child: EmptyState(icon: Icons.inventory_2_outlined, message: 'No eligible U-Links are in stock.')),
-          ...stock.map((ulink) => Padding(
-            padding: const EdgeInsets.only(top: AppTokens.s8),
-            child: AppCard(
-              child: ListTile(
-                leading: Icon(Icons.memory_outlined, color: Theme.of(context).colorScheme.primary),
-                title: Text(ulink.uCode),
-                trailing: StatusChip(label: 'Not flashed', icon: Icons.pending_outlined, color: Theme.of(context).extension<UlinkThemeTokens>()!.warning),
+            const AppCard(
+              child: EmptyState(
+                icon: Icons.inventory_2_outlined,
+                message: 'No eligible Ulinks are in stock.',
               ),
             ),
-          )),
+          ...stock.map(
+            (ulink) => Padding(
+              padding: const EdgeInsets.only(top: AppTokens.s8),
+              child: AppCard(
+                child: ListTile(
+                  leading: Icon(
+                    Icons.memory_outlined,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                  title: Text(ulink.uCode),
+                  trailing: StatusChip(
+                    label: 'Not flashed',
+                    icon: Icons.pending_outlined,
+                    color: Theme.of(
+                      context,
+                    ).extension<UlinkThemeTokens>()!.warning,
+                  ),
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );

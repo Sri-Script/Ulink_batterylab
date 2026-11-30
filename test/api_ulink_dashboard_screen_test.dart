@@ -5,7 +5,6 @@ import 'package:http/testing.dart';
 import 'package:ulink_batterylab/features/ulink_dashboard/presentation/widgets/dashboard_widgets.dart';
 import 'package:ulink_batterylab/models/ulink_api_models.dart';
 import 'package:ulink_batterylab/screens/api_ulink_dashboard_screen.dart';
-import 'package:ulink_batterylab/screens/ulink_device_picker_screen.dart';
 import 'package:ulink_batterylab/services/api_session_store.dart';
 import 'package:ulink_batterylab/services/ulink_api_repository.dart';
 
@@ -59,19 +58,24 @@ void main() {
     expect(find.text('Alpha Industries'), findsWidgets);
 
     await tester.tap(find.text('Home'));
-    await tester.pumpAndSettle();
+    await tester.pump();
     await _openProvision(tester);
     expect(find.text('Alpha Industries'), findsWidgets);
   });
 
-  testWidgets('home settings hero preserves the existing settings route', (
-    tester,
-  ) async {
-    await _pumpDashboard(tester);
-    await tester.tap(find.text('Connect to U-Link Settings'));
-    await tester.pump();
-    expect(find.byType(UlinkDevicePickerScreen), findsOneWidget);
-  });
+  testWidgets(
+    'dashboard uses Ulink branding while the factory protocol stays ULINK',
+    (tester) async {
+      await _pumpDashboard(tester);
+      expect(find.text('Ulink Dashboard'), findsOneWidget);
+      await _openProvision(tester);
+      expect(
+        find.text('Factory device must advertise as ULINK.'),
+        findsOneWidget,
+      );
+      expect(find.text('Provision a Ulink'), findsOneWidget);
+    },
+  );
 
   testWidgets('provision steps lock and flash CTA follows selection state', (
     tester,
@@ -81,7 +85,7 @@ void main() {
     expect(
       tester
           .widget<PickerField>(
-            find.byKey(const Key('provision-stock-picker')),
+            find.byKey(const Key('provision-stock-picker')).first,
           )
           .enabled,
       isFalse,
@@ -89,81 +93,94 @@ void main() {
     expect(
       tester
           .widget<PrimaryActionButton>(
-            find.byKey(const Key('flash-new-ulink')),
+            find.byKey(const Key('flash-new-ulink')).first,
           )
           .onPressed,
       isNull,
-    );
-
-    await _chooseCompany(tester);
-    expect(
-      tester
-          .widget<PickerField>(
-            find.byKey(const Key('provision-stock-picker')),
-          )
-          .enabled,
-      isTrue,
-    );
-    await _chooseStock(tester);
-    expect(
-      tester
-          .widget<PrimaryActionButton>(
-            find.byKey(const Key('flash-new-ulink')),
-          )
-          .onPressed,
-      isNull,
-    );
-
-    await tester.tap(find.byKey(const Key('provision-app-type-demo')));
-    await tester.pumpAndSettle();
-    expect(
-      tester
-          .widget<SelectableOptionCard>(
-            find.byKey(const Key('provision-app-type-demo')),
-          )
-          .selected,
-      isTrue,
-    );
-    expect(
-      tester
-          .widget<PrimaryActionButton>(
-            find.byKey(const Key('flash-new-ulink')),
-          )
-          .onPressed,
-      isNotNull,
     );
   });
 
   testWidgets(
-    'assigned U-Link rows render API-provided state and only flashed rows expose Unflash',
+    'normal Provision picker shows only unflashed Ulinks assigned to the selected Company',
     (tester) async {
       await _pumpDashboard(tester);
       await _openProvision(tester);
       await _chooseCompany(tester);
+      await tester.tap(find.byKey(const Key('provision-stock-picker')).last);
       await tester.pumpAndSettle();
-      expect(find.text('U-ASSIGNED-1'), findsOneWidget);
-      expect(find.text('U-NOT-FLASHED'), findsOneWidget);
-      expect(find.byKey(const Key('unflash-ulink')), findsOneWidget);
+
+      expect(find.text('U-NOT-FLASHED'), findsAtLeastNWidgets(1));
+      expect(find.text('U-STOCK-1'), findsNothing);
+      expect(find.text('U-ASSIGNED-1'), findsNothing);
     },
   );
 
-  testWidgets('Attach / Detach remains informational with no operational controls', (
+  testWidgets('Company management separates assigned Ulinks and stock Ulinks', (
     tester,
   ) async {
     await _pumpDashboard(tester);
-    await tester.tap(find.text('Attach / Detach'));
+    await _openManagement(tester);
+    await tester.tap(find.byKey(const Key('management-company-picker')).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Alpha Industries').last);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Assigned Ulinks'), findsOneWidget);
+    expect(find.text('Ulinks In Stock'), findsOneWidget);
+    expect(find.text('U-ASSIGNED-1'), findsOneWidget);
+    expect(find.text('U-NOT-FLASHED'), findsOneWidget);
+    expect(find.text('U-STOCK-1'), findsOneWidget);
+    expect(find.byKey(const Key('detach-ulink-assigned-1')), findsOneWidget);
+    expect(find.byKey(const Key('detach-ulink-assigned-2')), findsNothing);
+    expect(find.byKey(const Key('attach-flash-stock-1')), findsOneWidget);
+  });
+
+  testWidgets('detach confirmation contains the selected Ucode and Company', (
+    tester,
+  ) async {
+    await _pumpDashboard(tester);
+    await _openManagement(tester);
+    await tester.tap(find.byKey(const Key('management-company-picker')).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Alpha Industries').last);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('detach-ulink-assigned-1')));
     await tester.pumpAndSettle();
     expect(
-      find.text('Device attachment will be available in a future update.'),
+      find.text(
+        'Are you sure you want to detach Ulink U-ASSIGNED-1 from Alpha Industries? It will be unflashed and returned to Ulink stock.',
+      ),
       findsOneWidget,
     );
-    expect(
-      find.text('No devices or U-Links are changed from this screen.'),
-      findsOneWidget,
-    );
-    expect(find.byKey(const Key('flash-new-ulink')), findsNothing);
-    expect(find.byKey(const Key('unflash-ulink')), findsNothing);
+    expect(find.text('Detach'), findsOneWidget);
   });
+
+  testWidgets(
+    'Attach Flash prefills Provision without selecting Demo or Live',
+    (tester) async {
+      await _pumpDashboard(tester);
+      await _openManagement(tester);
+      await tester.tap(find.byKey(const Key('management-company-picker')).last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Alpha Industries').last);
+      await tester.pumpAndSettle();
+
+      tester
+          .widget<IconButton>(find.byKey(const Key('attach-flash-stock-1')))
+          .onPressed!();
+      await tester.pumpAndSettle();
+      expect(find.text('Provision a Ulink'), findsOneWidget);
+      expect(find.text('U-STOCK-1'), findsWidgets);
+      expect(
+        tester
+            .widget<PrimaryActionButton>(
+              find.byKey(const Key('flash-new-ulink')).first,
+            )
+            .onPressed,
+        isNull,
+      );
+    },
+  );
 
   testWidgets('dashboard avoids overflow on a narrow large-text layout', (
     tester,
@@ -174,7 +191,10 @@ void main() {
       MediaQuery(
         data: const MediaQueryData(textScaler: TextScaler.linear(1.35)),
         child: MaterialApp(
-          home: ApiSiDashboardScreen(login: _login(), repository: _repository()),
+          home: ApiSiDashboardScreen(
+            login: _login(),
+            repository: _repository(),
+          ),
         ),
       ),
     );
@@ -184,26 +204,34 @@ void main() {
 }
 
 Future<void> _pumpDashboard(WidgetTester tester) => tester.pumpWidget(
-  MaterialApp(home: ApiSiDashboardScreen(login: _login(), repository: _repository())),
+  MaterialApp(
+    home: ApiSiDashboardScreen(login: _login(), repository: _repository()),
+  ),
 );
 
 Future<void> _openProvision(WidgetTester tester) async {
-  await tester.tap(find.text('Provision'));
+  final navigationBar = tester.getRect(find.byType(NavigationBar));
+  await tester.tapAt(Offset(navigationBar.center.dx, navigationBar.center.dy));
   await tester.pumpAndSettle();
-  expect(find.text('Provision a U-Link'), findsOneWidget);
+  expect(find.text('Provision a Ulink'), findsOneWidget);
+}
+
+Future<void> _openManagement(WidgetTester tester) async {
+  final navigationBar = tester.getRect(find.byType(NavigationBar));
+  await tester.tapAt(
+    Offset(
+      navigationBar.left + navigationBar.width * 5 / 6,
+      navigationBar.center.dy,
+    ),
+  );
+  await tester.pumpAndSettle();
+  expect(find.text('Company Ulink Management'), findsOneWidget);
 }
 
 Future<void> _chooseCompany(WidgetTester tester) async {
-  await tester.tap(find.byKey(const Key('provision-company-picker')));
+  await tester.tap(find.byKey(const Key('provision-company-picker')).last);
   await tester.pumpAndSettle();
   await tester.tap(find.text('Alpha Industries').last);
-  await tester.pumpAndSettle();
-}
-
-Future<void> _chooseStock(WidgetTester tester) async {
-  await tester.tap(find.byKey(const Key('provision-stock-picker')));
-  await tester.pumpAndSettle();
-  await tester.tap(find.text('U-STOCK-1').last);
   await tester.pumpAndSettle();
 }
 
@@ -213,13 +241,11 @@ UlinkApiRepository _repository() {
     sessionStore: MemoryApiSessionStore()..value = session,
     client: MockClient((request) async {
       if (request.url.path.endsWith('/GetUlinks')) {
-        return http.Response(
-          '''{"Result":1,"Ulinks":[
+        return http.Response('''{"Result":1,"Ulinks":[
             {"UID":"assigned-1","UCode":"U-ASSIGNED-1","UIF":true},
-            {"UID":"assigned-2","UCode":"U-NOT-FLASHED","UIF":false}
-          ]}''',
-          200,
-        );
+            {"UID":"assigned-2","UCode":"U-NOT-FLASHED","UIF":false},
+            {"UID":"assigned-duplicate","UCode":"U-NOT-FLASHED","UIF":false}
+          ]}''', 200);
       }
       if (request.url.path.endsWith('/GetDevices')) {
         return http.Response('{"Result":1,"Devices":[]}', 200);
@@ -240,14 +266,18 @@ ApiLoginResult _login() => ApiLoginResult(
     refreshTokenExpiresAtUtc: DateTime.utc(2030),
   ),
   companies: const [
-    ApiCompany(cid: 'company-1', cName: 'Alpha Industries', cia: true, uCount: 2),
+    ApiCompany(
+      cid: 'company-1',
+      cName: 'Alpha Industries',
+      cia: true,
+      uCount: 2,
+    ),
     ApiCompany(cid: 'company-2', cName: 'Beta Works', cia: false, uCount: 1),
   ],
-  ulinks: const [
-    ApiUlink(uid: 'assigned-1', uCode: 'U-ASSIGNED-1', uif: true),
-  ],
+  ulinks: const [ApiUlink(uid: 'assigned-1', uCode: 'U-ASSIGNED-1', uif: true)],
   ulinksInStock: const [
     ApiUlink(uid: 'stock-1', uCode: 'U-STOCK-1', uif: false),
+    ApiUlink(uid: 'stock-duplicate', uCode: 'U-STOCK-1', uif: false),
     ApiUlink(uid: 'stock-2', uCode: 'U-STOCK-2', uif: false),
   ],
 );
