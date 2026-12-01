@@ -5,6 +5,7 @@ import '../../../../core/theme/app_tokens.dart';
 import '../../../../models/ulink_api_models.dart';
 import '../../../../services/ulink_api_repository.dart';
 import '../../../../services/ulink_login_preferences.dart';
+import 'attach_more_ulinks_button.dart';
 import '../widgets/dashboard_widgets.dart';
 import '../widgets/unflash_ulink_action.dart';
 
@@ -58,6 +59,27 @@ class AttachDetachScreen extends StatelessWidget {
     );
   }
 
+  Future<void> _pickStockUlink(BuildContext context, ApiCompany company) async {
+    final future = assignedUlinks;
+    if (future == null) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => Theme(
+        data: Theme.of(context),
+        child: _StockUlinkPicker(
+          stock: stock,
+          assignedUlinks: future,
+          onRetry: onRetryAssigned,
+          onSelected: (ulink) {
+            Navigator.pop(sheetContext);
+            onAttachFlash(company, ulink);
+          },
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final company = selectedCompany;
@@ -76,7 +98,7 @@ class AttachDetachScreen extends StatelessWidget {
         ),
         const SizedBox(height: AppTokens.s4),
         Text(
-          'Review assigned Ulinks or select stock for the existing Flash flow.',
+          'Review assigned Ulinks or choose a Ulink for the existing Flash flow.',
           style: TextStyle(
             color: Theme.of(context).extension<UlinkThemeTokens>()!.textMuted,
           ),
@@ -89,6 +111,23 @@ class AttachDetachScreen extends StatelessWidget {
           enabled: true,
           onTap: () => _pickCompany(context),
         ),
+        const SizedBox(height: AppTokens.s12),
+        AttachMoreUlinksButton(
+          key: const Key('attach-more-ulinks'),
+          companyName: company?.cName,
+          onPressed: company == null
+              ? null
+              : () => _pickStockUlink(context, company),
+        ),
+        if (company == null) ...[
+          const SizedBox(height: AppTokens.s8),
+          Text(
+            'Select a company to attach a Ulink.',
+            style: TextStyle(
+              color: Theme.of(context).extension<UlinkThemeTokens>()!.textMuted,
+            ),
+          ),
+        ],
         const SizedBox(height: AppTokens.s24),
         if (company == null)
           const AppCard(
@@ -100,12 +139,10 @@ class AttachDetachScreen extends StatelessWidget {
         else
           _CompanyUlinkManagementLists(
             company: company,
-            stock: stock,
             assignedUlinks: assignedUlinks,
             session: session,
             repository: repository,
             loginPreferences: loginPreferences,
-            onAttachFlash: onAttachFlash,
             onUnflashCompleted: onUnflashCompleted,
             onRetryAssigned: onRetryAssigned,
           ),
@@ -117,23 +154,19 @@ class AttachDetachScreen extends StatelessWidget {
 class _CompanyUlinkManagementLists extends StatelessWidget {
   const _CompanyUlinkManagementLists({
     required this.company,
-    required this.stock,
     required this.assignedUlinks,
     required this.session,
     required this.repository,
     required this.loginPreferences,
-    required this.onAttachFlash,
     required this.onUnflashCompleted,
     required this.onRetryAssigned,
   });
 
   final ApiCompany company;
-  final List<ApiUlink> stock;
   final Future<List<ApiUlink>>? assignedUlinks;
   final ApiSession session;
   final UlinkApiRepository repository;
   final UlinkLoginPreferences? loginPreferences;
-  final void Function(ApiCompany company, ApiUlink stock) onAttachFlash;
   final void Function(ApiUlink ulink, List<ApiUlink> companyUlinks)
   onUnflashCompleted;
   final VoidCallback onRetryAssigned;
@@ -161,15 +194,6 @@ class _CompanyUlinkManagementLists extends StatelessWidget {
           return AppCard(child: ErrorState(onRetry: onRetryAssigned));
         }
         final assigned = _uniqueByUcode(snapshot.data ?? const <ApiUlink>[]);
-        final assignedCodes = assigned.map((ulink) => ulink.uCode).toSet();
-        final eligibleStock = _uniqueByUcode(
-          stock
-              .where(
-                (ulink) =>
-                    ulink.uif != true && !assignedCodes.contains(ulink.uCode),
-              )
-              .toList(),
-        );
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -198,26 +222,6 @@ class _CompanyUlinkManagementLists extends StatelessWidget {
                               onUnflashCompleted(ulink, companyUlinks),
                         )
                       : null,
-                ),
-              ),
-            ),
-            const SizedBox(height: AppTokens.s24),
-            const SectionHeader(title: 'Ulinks In Stock'),
-            const SizedBox(height: AppTokens.s8),
-            if (eligibleStock.isEmpty)
-              const AppCard(
-                child: EmptyState(
-                  icon: Icons.inventory_2_outlined,
-                  message: 'No eligible Ulinks are in stock.',
-                ),
-              ),
-            ...eligibleStock.map(
-              (ulink) => Padding(
-                padding: const EdgeInsets.only(bottom: AppTokens.s8),
-                child: StockUlinkRow(
-                  ulink: ulink,
-                  company: company,
-                  onAttachFlash: () => onAttachFlash(company, ulink),
                 ),
               ),
             ),
@@ -372,4 +376,81 @@ class UnflashDetachAction extends StatelessWidget {
 List<ApiUlink> _uniqueByUcode(List<ApiUlink> ulinks) {
   final seen = <String>{};
   return ulinks.where((ulink) => seen.add(ulink.uCode)).toList(growable: false);
+}
+
+class _StockUlinkPicker extends StatelessWidget {
+  const _StockUlinkPicker({
+    required this.stock,
+    required this.assignedUlinks,
+    required this.onRetry,
+    required this.onSelected,
+  });
+
+  final List<ApiUlink> stock;
+  final Future<List<ApiUlink>> assignedUlinks;
+  final VoidCallback onRetry;
+  final ValueChanged<ApiUlink> onSelected;
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<List<ApiUlink>>(
+    future: assignedUlinks,
+    builder: (context, snapshot) {
+      if (snapshot.connectionState != ConnectionState.done) {
+        return const SafeArea(
+          child: Padding(
+            padding: EdgeInsets.all(AppTokens.s24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SkeletonBox(),
+                SizedBox(height: AppTokens.s8),
+                SkeletonBox(),
+              ],
+            ),
+          ),
+        );
+      }
+      if (snapshot.hasError) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(AppTokens.s24),
+            child: ErrorState(
+              onRetry: () {
+                Navigator.pop(context);
+                onRetry();
+              },
+            ),
+          ),
+        );
+      }
+      final assignedCodes = (snapshot.data ?? const <ApiUlink>[])
+          .map((ulink) => ulink.uCode)
+          .toSet();
+      final eligible = _uniqueByUcode(
+        stock
+            .where(
+              (ulink) =>
+                  ulink.uif != true && !assignedCodes.contains(ulink.uCode),
+            )
+            .toList(),
+      );
+      if (eligible.isEmpty) {
+        return const SafeArea(
+          child: Padding(
+            padding: EdgeInsets.all(AppTokens.s24),
+            child: EmptyState(
+              icon: Icons.inventory_2_outlined,
+              message: 'No eligible Ulinks are in stock.',
+            ),
+          ),
+        );
+      }
+      return SearchablePickerBottomSheet<ApiUlink>(
+        title: 'Select a Ulink to attach',
+        items: eligible,
+        labelFor: (ulink) => ulink.uCode,
+        onSelected: onSelected,
+      );
+    },
+  );
 }

@@ -167,7 +167,7 @@ class ProvisionScreen extends StatelessWidget {
             ] else if (selectedStockIsAttachCandidate) ...[
               const SizedBox(height: AppTokens.s8),
               Text(
-                'Selected from Ulinks In Stock. It will be attached after Flash completes.',
+                'Selected using Attach More Ulinks. It will be attached after Flash completes.',
                 style: TextStyle(
                   color: Theme.of(
                     context,
@@ -460,7 +460,7 @@ class _ProvisionCandidateHint extends StatelessWidget {
         );
         if (eligible.isNotEmpty) return const SizedBox.shrink();
         return const Text(
-          'No unflashed Ulinks are assigned to this Company. Select a Ulink from stock using Attach / Flash first.',
+          'No unflashed Ulinks are assigned to this Company. Select a Ulink using Attach More Ulinks first.',
         );
       },
     );
@@ -520,7 +520,7 @@ class _AssignedUlinkPicker extends StatelessWidget {
             child: EmptyState(
               icon: Icons.inventory_2_outlined,
               message:
-                  'No unflashed Ulinks are assigned to this Company. Select a Ulink from stock using Attach / Flash first.',
+                  'No unflashed Ulinks are assigned to this Company. Select a Ulink using Attach More Ulinks first.',
             ),
           ),
         );

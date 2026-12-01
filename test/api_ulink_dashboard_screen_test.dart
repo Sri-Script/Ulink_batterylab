@@ -7,6 +7,7 @@ import 'package:ulink_batterylab/models/ulink_api_models.dart';
 import 'package:ulink_batterylab/screens/api_ulink_dashboard_screen.dart';
 import 'package:ulink_batterylab/services/api_session_store.dart';
 import 'package:ulink_batterylab/services/ulink_api_repository.dart';
+import 'package:ulink_batterylab/services/ulink_flash_workflow.dart';
 
 void main() {
   testWidgets(
@@ -115,24 +116,50 @@ void main() {
     },
   );
 
-  testWidgets('Company management separates assigned Ulinks and stock Ulinks', (
+  testWidgets('Attach More Ulinks is disabled until a Company is selected', (
     tester,
   ) async {
     await _pumpDashboard(tester);
     await _openManagement(tester);
-    await tester.tap(find.byKey(const Key('management-company-picker')).last);
+    expect(find.text('Select a company to attach a Ulink.'), findsOneWidget);
+    expect(find.bySemanticsLabel('Attach more Ulinks'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('attach-more-ulinks')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Alpha Industries').last);
-    await tester.pumpAndSettle();
-    expect(find.textContaining('Assigned Ulinks'), findsOneWidget);
-    expect(find.text('Ulinks In Stock'), findsOneWidget);
-    expect(find.text('U-ASSIGNED-1'), findsOneWidget);
-    expect(find.text('U-NOT-FLASHED'), findsOneWidget);
-    expect(find.text('U-STOCK-1'), findsOneWidget);
-    expect(find.byKey(const Key('detach-ulink-assigned-1')), findsOneWidget);
-    expect(find.byKey(const Key('detach-ulink-assigned-2')), findsNothing);
-    expect(find.byKey(const Key('attach-flash-stock-1')), findsOneWidget);
+    expect(find.text('Select a Ulink to attach'), findsNothing);
   });
+
+  testWidgets(
+    'Company management keeps assigned Ulinks and opens stock picker',
+    (tester) async {
+      await _pumpDashboard(tester);
+      await _openManagement(tester);
+      await tester.tap(find.byKey(const Key('management-company-picker')).last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Alpha Industries').last);
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Assigned Ulinks'), findsOneWidget);
+      expect(find.text('Ulinks In Stock'), findsNothing);
+      expect(find.text('U-ASSIGNED-1'), findsOneWidget);
+      expect(find.text('U-NOT-FLASHED'), findsOneWidget);
+      expect(find.text('U-STOCK-1'), findsNothing);
+      expect(find.byKey(const Key('detach-ulink-assigned-1')), findsOneWidget);
+      expect(find.byKey(const Key('detach-ulink-assigned-2')), findsNothing);
+      expect(find.byKey(const Key('attach-flash-stock-1')), findsNothing);
+      expect(
+        find.bySemanticsLabel('Attach more Ulinks to Alpha Industries'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byKey(const Key('attach-more-ulinks')));
+      await tester.pumpAndSettle();
+      expect(find.text('Select a Ulink to attach'), findsOneWidget);
+      expect(find.text('U-STOCK-1'), findsOneWidget);
+      expect(find.widgetWithText(ListTile, 'U-NOT-FLASHED'), findsNothing);
+      expect(find.widgetWithText(ListTile, 'U-ASSIGNED-1'), findsNothing);
+    },
+  );
 
   testWidgets('detach confirmation contains the selected Ucode and Company', (
     tester,
@@ -156,21 +183,66 @@ void main() {
   });
 
   testWidgets(
-    'Attach Flash prefills Provision without selecting Demo or Live',
+    'Attach More Ulinks prefills Provision without starting Flash work',
     (tester) async {
-      await _pumpDashboard(tester);
+      final requests = _RequestCounter();
+      var flashWorkflowBuilds = 0;
+      await _pumpDashboard(
+        tester,
+        repository: _repository(requests: requests),
+        flashWorkflowBuilder: () {
+          flashWorkflowBuilds++;
+          throw StateError(
+            'Flash workflow must not start before Flash is confirmed.',
+          );
+        },
+      );
       await _openManagement(tester);
       await tester.tap(find.byKey(const Key('management-company-picker')).last);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Alpha Industries').last);
       await tester.pumpAndSettle();
+      expect(requests.getUlinks, 1);
 
-      tester
-          .widget<IconButton>(find.byKey(const Key('attach-flash-stock-1')))
-          .onPressed!();
+      await tester.tap(find.byKey(const Key('attach-more-ulinks')));
+      await tester.pumpAndSettle();
+      expect(requests.getUlinks, 1);
+      expect(requests.writes, 0);
+      expect(flashWorkflowBuilds, 0);
+
+      await tester.tap(find.text('U-STOCK-1'));
       await tester.pumpAndSettle();
       expect(find.text('Provision a Ulink'), findsOneWidget);
       expect(find.text('U-STOCK-1'), findsWidgets);
+      expect(
+        tester
+            .widget<PickerField>(
+              find.byKey(const Key('provision-company-picker')).first,
+            )
+            .value,
+        'Alpha Industries',
+      );
+      expect(
+        tester
+            .widget<PickerField>(
+              find.byKey(const Key('provision-stock-picker')).first,
+            )
+            .value,
+        'U-STOCK-1',
+      );
+      final appTypeOptions = tester
+          .widgetList<SelectableOptionCard>(
+            find.byType(SelectableOptionCard, skipOffstage: false),
+          )
+          .toList();
+      expect(
+        appTypeOptions.singleWhere((option) => option.title == 'Demo').selected,
+        isFalse,
+      );
+      expect(
+        appTypeOptions.singleWhere((option) => option.title == 'Live').selected,
+        isFalse,
+      );
       expect(
         tester
             .widget<PrimaryActionButton>(
@@ -179,6 +251,9 @@ void main() {
             .onPressed,
         isNull,
       );
+      expect(requests.getUlinks, 1);
+      expect(requests.writes, 0);
+      expect(flashWorkflowBuilds, 0);
     },
   );
 
@@ -199,13 +274,22 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await _openManagement(tester);
     expect(tester.takeException(), isNull);
   });
 }
 
-Future<void> _pumpDashboard(WidgetTester tester) => tester.pumpWidget(
+Future<void> _pumpDashboard(
+  WidgetTester tester, {
+  UlinkApiRepository? repository,
+  UlinkFlashWorkflow Function()? flashWorkflowBuilder,
+}) => tester.pumpWidget(
   MaterialApp(
-    home: ApiSiDashboardScreen(login: _login(), repository: _repository()),
+    home: ApiSiDashboardScreen(
+      login: _login(),
+      repository: repository ?? _repository(),
+      flashWorkflowBuilder: flashWorkflowBuilder,
+    ),
   ),
 );
 
@@ -235,11 +319,16 @@ Future<void> _chooseCompany(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-UlinkApiRepository _repository() {
+UlinkApiRepository _repository({_RequestCounter? requests}) {
   final session = _login().session;
   return UlinkApiRepository(
     sessionStore: MemoryApiSessionStore()..value = session,
     client: MockClient((request) async {
+      if (request.url.path.endsWith('/GetUlinks')) requests?.getUlinks++;
+      if (!request.url.path.endsWith('/GetUlinks') &&
+          !request.url.path.endsWith('/GetDevices')) {
+        requests?.writes++;
+      }
       if (request.url.path.endsWith('/GetUlinks')) {
         return http.Response('''{"Result":1,"Ulinks":[
             {"UID":"assigned-1","UCode":"U-ASSIGNED-1","UIF":true},
@@ -253,6 +342,11 @@ UlinkApiRepository _repository() {
       return http.Response('{"Result":1}', 200);
     }),
   );
+}
+
+class _RequestCounter {
+  var getUlinks = 0;
+  var writes = 0;
 }
 
 ApiLoginResult _login() => ApiLoginResult(

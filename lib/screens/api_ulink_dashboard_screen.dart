@@ -332,12 +332,15 @@ class _ApiSiDashboardScreenState extends State<ApiSiDashboardScreen> {
   }
 
   void _startAttachFlash(ApiCompany company, ApiUlink stock) {
+    final companyIsAlreadySelected = _selectedCompany?.cid == company.cid;
     setState(() {
       _selectedCompany = company;
       _selectedStock = stock;
       _selectedStockIsAttachCandidate = true;
       _selectedAppType = null;
-      _companyUlinks = _loadCompanyUlinks(company);
+      if (!companyIsAlreadySelected) {
+        _companyUlinks = _loadCompanyUlinks(company);
+      }
     });
   }
 
