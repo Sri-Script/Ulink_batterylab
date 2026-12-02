@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'config/app_config.dart';
+import 'core/navigation/app_route_observer.dart';
 import 'core/theme/theme_controller.dart';
 import 'providers/connection_controller.dart';
 import 'screens/architecture_choice_screen.dart';
@@ -57,6 +58,7 @@ class _BatteryLabAppState extends State<BatteryLabApp> {
     child: MaterialApp(
       title: 'BattMobile',
       debugShowCheckedModeBanner: false,
+      navigatorObservers: [appRouteObserver],
       theme: ThemeData(
         brightness: Brightness.dark,
         colorScheme: const ColorScheme.dark(
@@ -213,7 +215,10 @@ class _RootNavigationState extends State<_RootNavigation> {
     body: IndexedStack(
       index: _selectedIndex,
       children: [
-        ScannerScreen(bluetoothNeedsAttention: widget.bluetoothNeedsAttention),
+        ScannerScreen(
+          bluetoothNeedsAttention: widget.bluetoothNeedsAttention,
+          scannerTabVisible: _selectedIndex == 0,
+        ),
         DesignModeScreen(),
         CalibrationHistoryScreen(),
         const _LiveDataTab(),

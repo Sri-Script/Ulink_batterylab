@@ -1,5 +1,3 @@
-import 'package:mobile_scanner/mobile_scanner.dart';
-
 enum WifiDiscoveryMode { mdns, softAp, broadcast }
 
 /// Temporary firmware/label contract. Replace values in this file only when
@@ -13,17 +11,12 @@ class DeviceContract {
   static const String wifiSsidPrefix = 'ULINK-';
   static const String defaultBleServiceUuid =
       '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
-  static const String nordicUartRxUuid =
-      '6e400002-b5a3-f393-e0a9-e50e24dcca9e';
-  static const String nordicUartTxUuid =
-      '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
+  static const String nordicUartRxUuid = '6e400002-b5a3-f393-e0a9-e50e24dcca9e';
+  static const String nordicUartTxUuid = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
 
   // Broadcast discovery — placeholder port/message until firmware confirms.
   static const int broadcastDiscoveryPort = 47890;
   static const String broadcastDiscoveryMessage = 'ULINK_DISCOVER';
-
-  static const List<BarcodeFormat> qrFormats = [BarcodeFormat.qrCode];
-  static const List<BarcodeFormat> barcodeFormats = [BarcodeFormat.code128];
 
   /// Production firmware serials, e.g. `BATTERY-001`.
   /// Demo gateway IDs are deliberately not validated by this production regex.
@@ -61,7 +54,8 @@ class DeviceContract {
       advertisedName,
       expectedAdvertisingName: expectedAdvertisingName,
     );
-    final matchesBleDeviceId = expectedBleDeviceId != null &&
+    final matchesBleDeviceId =
+        expectedBleDeviceId != null &&
         advertisedBleDeviceId != null &&
         _normalizeBleDeviceId(expectedBleDeviceId) ==
             _normalizeBleDeviceId(advertisedBleDeviceId);
@@ -84,9 +78,7 @@ class DeviceContract {
     return advertisingNamePrefixes.any(
           (prefix) => normalizedName.startsWith(prefix.toLowerCase()),
         ) ||
-        recognizedBleNames.any(
-          (name) => normalizedName == name.toLowerCase(),
-        );
+        recognizedBleNames.any((name) => normalizedName == name.toLowerCase());
   }
 
   static String _normalizeBleDeviceId(String value) =>
