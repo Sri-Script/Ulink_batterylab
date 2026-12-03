@@ -21,6 +21,9 @@ class CalibrationScreen extends StatefulWidget {
 
 class _CalibrationScreenState extends State<CalibrationScreen> {
   final Set<String> _busy = {};
+  int _runSession = 0;
+  bool _referenceDialogOpen = false;
+  bool _terminalResultVisible = false;
   dynamic _lastDetectedTemp;
   dynamic _lastDetectedVoltage;
   String? _generatedDid;
@@ -102,13 +105,16 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
   }
 
   Future<void> _run(String key, String command) async {
+    if (_busy.isNotEmpty) return;
+    final session = ++_runSession;
+    final controller = context.read<ConnectionController>();
     setState(() => _busy.add(key));
     try {
-      final response = await context.read<ConnectionController>().command(
+      final response = await controller.command(
         command,
-        logKey: key,
+        logKey: command.startsWith('CAL_VOLT:') ? 'CAL_VOLT' : key,
       );
-      if (!mounted) return;
+      if (!_isCurrentRun(session)) return;
       final decoded = _json(response);
       final failed = _responseIndicatesFailure(response, decoded);
       if (!failed &&
@@ -140,24 +146,32 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
       } else {
         _message(response, error: failed);
       }
-      if (!mounted) return;
+      if (!_isCurrentRun(session)) return;
       if (!failed && (command == 'GET_CAL' || command.startsWith('RESET_'))) {
-        await context.read<ConnectionController>().refreshCalibrationStatus();
+        await controller.refreshCalibrationStatus();
       }
     } catch (error) {
-      if (!mounted) return;
+      if (!_isCurrentRun(session)) return;
       if (_isWriteCommand(command)) {
-        await _showCommandFailure(command, _clean(error));
+        await _showCommandFailure(
+          command,
+          _friendlyOperationFailure(command, error),
+        );
       } else {
         _message(_clean(error), error: true);
       }
     } finally {
-      if (mounted) setState(() => _busy.remove(key));
+      if (_isCurrentRun(session)) setState(() => _busy.remove(key));
     }
   }
 
+  bool _isCurrentRun(int session) => mounted && session == _runSession;
+
   Future<void> _reference(bool temperature) async {
+    if (_busy.isNotEmpty || _referenceDialogOpen) return;
+    setState(() => _referenceDialogOpen = true);
     final value = await _askCalibrationReference(temperature);
+    if (mounted) setState(() => _referenceDialogOpen = false);
     if (value != null) {
       await _run(
         temperature ? 'temp' : 'volt',
@@ -530,56 +544,73 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
     required String response,
     required Map<String, dynamic>? decoded,
     required bool failed,
-  }) => showDialog<void>(
-    context: context,
-    barrierDismissible: false,
-    builder: (dialogContext) => AlertDialog(
-      icon: Icon(
-        failed ? Icons.error : Icons.check_circle,
-        color: failed
-            ? Theme.of(dialogContext).colorScheme.error
-            : Theme.of(dialogContext).colorScheme.primary,
-        size: 40,
-      ),
-      title: Text(
-        failed
-            ? (_deviceError(decoded) ?? 'Command failed')
-            : 'Sent successfully',
-      ),
-      content: SingleChildScrollView(
-        child: SelectableText(
-          'Sent:\n$command\n\nDevice response:\n${_responseDetails(response, decoded)}',
+  }) {
+    if (_terminalResultVisible) return Future<void>.value();
+    _terminalResultVisible = true;
+    return showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        icon: Icon(
+          failed ? Icons.error : Icons.check_circle,
+          color: failed
+              ? Theme.of(dialogContext).colorScheme.error
+              : Theme.of(dialogContext).colorScheme.primary,
+          size: 40,
         ),
-      ),
-      actions: [
-        FilledButton(
-          onPressed: () => Navigator.pop(dialogContext),
-          child: const Text('Continue'),
+        title: Text(
+          failed
+              ? (_deviceError(decoded) ?? 'Command failed')
+              : 'Sent successfully',
         ),
-      ],
-    ),
-  );
-
-  Future<void> _showCommandFailure(String command, String error) =>
-      showDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        builder: (dialogContext) => AlertDialog(
-          icon: Icon(
-            Icons.error,
-            color: Theme.of(dialogContext).colorScheme.error,
-            size: 40,
+        content: SingleChildScrollView(
+          child: SelectableText(
+            'Sent:\n$command\n\nDevice response:\n${_responseDetails(response, decoded)}',
           ),
-          title: const Text('Command failed'),
-          content: SelectableText('Sent:\n$command\n\nFailure:\n$error'),
-          actions: [
-            FilledButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Continue'),
-            ),
-          ],
         ),
-      );
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Continue'),
+          ),
+        ],
+      ),
+    ).whenComplete(() => _terminalResultVisible = false);
+  }
+
+  Future<void> _showCommandFailure(String command, String error) {
+    if (_terminalResultVisible) return Future<void>.value();
+    _terminalResultVisible = true;
+    return showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        icon: Icon(
+          Icons.error,
+          color: Theme.of(dialogContext).colorScheme.error,
+          size: 40,
+        ),
+        title: const Text('Command failed'),
+        content: Text('Sent: $command\n\n$error'),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Continue'),
+          ),
+        ],
+      ),
+    ).whenComplete(() => _terminalResultVisible = false);
+  }
+
+  String _friendlyOperationFailure(String command, Object error) {
+    if (error.toString().contains('Device disconnected')) {
+      return 'The device disconnected before ${command.startsWith('CAL_VOLT') ? 'voltage calibration' : 'this operation'} completed. Reconnect and try again.';
+    }
+    if (command.startsWith('CAL_VOLT')) {
+      return 'Voltage calibration was not accepted by the device. Check the reference voltage and live reading, then try again.';
+    }
+    return 'The device could not complete this operation. Please try again.';
+  }
 
   String _responseDetails(String response, Map<String, dynamic>? decoded) {
     if (decoded == null) return response.trim();
@@ -606,11 +637,18 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
   }
 
   @override
+  void dispose() {
+    _runSession++;
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final controller = context.watch<ConnectionController>();
     final descriptor = controller.descriptor;
-    if (descriptor == null)
+    if (descriptor == null) {
       return const Scaffold(body: Center(child: Text('No device connected.')));
+    }
     final connected =
         controller.connectionState == device.ConnectionState.connected;
     return DefaultTabController(
@@ -759,10 +797,12 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
             child: ListTile(
               leading: Icon(action.icon),
               title: Text(action.title),
-              trailing: _busy.contains(action.title)
+              trailing: _busy.isNotEmpty
                   ? const CircularProgressIndicator()
                   : const Icon(Icons.chevron_right),
-              onTap: connected ? action.run : null,
+              onTap: connected && _busy.isEmpty && !_referenceDialogOpen
+                  ? action.run
+                  : null,
             ),
           ),
         ),

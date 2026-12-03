@@ -9,6 +9,7 @@ import '../config/device_contract.dart';
 import '../models/calibration_reading.dart';
 import '../models/device_descriptor.dart';
 import 'device_connection.dart' as app;
+import 'serial_command_queue.dart';
 
 class BleDeviceConnection implements app.DeviceConnection {
   BleDeviceConnection(this.descriptor);
@@ -26,7 +27,9 @@ class BleDeviceConnection implements app.DeviceConnection {
   bool _developerModeOpen = false;
   Future<bool>? _connectInFlight;
   Future<void> _gattTail = Future<void>.value();
-  final _liveReadingsController = StreamController<Map<String, dynamic>>.broadcast();
+  final SerialCommandQueue _commandQueue = SerialCommandQueue();
+  final _liveReadingsController =
+      StreamController<Map<String, dynamic>>.broadcast();
   Completer<String>? _pendingResponse;
   String? _pendingCommand;
   String _receiveBuffer = '';
@@ -42,7 +45,8 @@ class BleDeviceConnection implements app.DeviceConnection {
   @override
   Stream<app.ConnectionState> get state => _stateController.stream;
   @override
-  Stream<Map<String, dynamic>> get liveReadings => _liveReadingsController.stream;
+  Stream<Map<String, dynamic>> get liveReadings =>
+      _liveReadingsController.stream;
 
   @override
   Future<bool> connect() {
@@ -71,7 +75,9 @@ class BleDeviceConnection implements app.DeviceConnection {
         _device = BluetoothDevice.fromId(descriptor.bleDeviceId!);
       }
       final deadline = DateTime.now().add(AppConfig.bleWakeRetryWindow);
-      while (_device == null && result == null && DateTime.now().isBefore(deadline)) {
+      while (_device == null &&
+          result == null &&
+          DateTime.now().isBefore(deadline)) {
         await FlutterBluePlus.stopScan();
         _log('starting unfiltered retry scan');
         await FlutterBluePlus.startScan(timeout: AppConfig.connectionTimeout);
@@ -79,23 +85,24 @@ class BleDeviceConnection implements app.DeviceConnection {
           result = await FlutterBluePlus.scanResults
               .expand((results) => results)
               .firstWhere((r) {
-            final advertisedName = r.advertisementData.advName;
-            final serviceUuids = r.advertisementData.serviceUuids
-                .map((uuid) => uuid.toString());
-            if (kDebugMode && AppConfig.bleScanDiagnostics) {
-              debugPrint(
-                'BLE advertisement: name="$advertisedName", '
+                final advertisedName = r.advertisementData.advName;
+                final serviceUuids = r.advertisementData.serviceUuids.map(
+                  (uuid) => uuid.toString(),
+                );
+                if (kDebugMode && AppConfig.bleScanDiagnostics) {
+                  debugPrint(
+                    'BLE advertisement: name="$advertisedName", '
                     'services=$serviceUuids',
-              );
-            }
-            return DeviceContract.matchesBleAdvertisement(
-              advertisedName: advertisedName,
-              serviceUuids: serviceUuids,
-              expectedAdvertisingName: descriptor.advertisingName,
-              advertisedBleDeviceId: r.device.remoteId.str,
-              expectedBleDeviceId: descriptor.bleDeviceId,
-            );
-          })
+                  );
+                }
+                return DeviceContract.matchesBleAdvertisement(
+                  advertisedName: advertisedName,
+                  serviceUuids: serviceUuids,
+                  expectedAdvertisingName: descriptor.advertisingName,
+                  advertisedBleDeviceId: r.device.remoteId.str,
+                  expectedBleDeviceId: descriptor.bleDeviceId,
+                );
+              })
               .timeout(AppConfig.connectionTimeout);
         } on TimeoutException {
           // No advertisement seen this pass — loop again if time remains.
@@ -105,8 +112,8 @@ class BleDeviceConnection implements app.DeviceConnection {
       if (_device == null && result == null) {
         throw TimeoutException(
           'Device did not advertise within '
-              '${AppConfig.bleWakeRetryWindow.inSeconds}s. It may be asleep — '
-              'try again shortly.',
+          '${AppConfig.bleWakeRetryWindow.inSeconds}s. It may be asleep — '
+          'try again shortly.',
         );
       }
       _device ??= result!.device;
@@ -124,6 +131,7 @@ class BleDeviceConnection implements app.DeviceConnection {
           connected.complete();
         }
         if (!_isDeviceConnected) {
+          _invalidateCommands();
           _notificationsEnabled = false;
           _developerModeOpen = false;
           final notifications = _notificationSubscription;
@@ -142,40 +150,54 @@ class BleDeviceConnection implements app.DeviceConnection {
       _log('beginning GATT service discovery');
       final services = await _runGatt(
         'discoverServices',
-            () => _device!.discoverServices(),
+        () => _device!.discoverServices(),
       );
       _log('discoverServices success: ${services.length} service(s)');
       _logGatt(services);
       final expectedServiceUuid =
           descriptor.serviceUuid ?? DeviceContract.defaultBleServiceUuid;
       final service = services.cast<BluetoothService?>().firstWhere(
-            (item) => item != null && _sameUuid(item.uuid, expectedServiceUuid),
+        (item) => item != null && _sameUuid(item.uuid, expectedServiceUuid),
         orElse: () => null,
       );
       if (service == null) {
         throw StateError(
           'Required Nordic UART service $expectedServiceUuid was not found. '
-              'See the logged GATT services and configure the ESP BLE firmware to expose it.',
+          'See the logged GATT services and configure the ESP BLE firmware to expose it.',
         );
       }
       _log('service found: ${service.uuid}');
-      _rxCharacteristic = service.characteristics.cast<BluetoothCharacteristic?>().firstWhere(
-            (item) => item != null && _sameUuid(item.uuid, DeviceContract.nordicUartRxUuid),
-        orElse: () => null,
-      );
-      _txCharacteristic = service.characteristics.cast<BluetoothCharacteristic?>().firstWhere(
-            (item) => item != null && _sameUuid(item.uuid, DeviceContract.nordicUartTxUuid),
-        orElse: () => null,
-      );
+      _rxCharacteristic = service.characteristics
+          .cast<BluetoothCharacteristic?>()
+          .firstWhere(
+            (item) =>
+                item != null &&
+                _sameUuid(item.uuid, DeviceContract.nordicUartRxUuid),
+            orElse: () => null,
+          );
+      _txCharacteristic = service.characteristics
+          .cast<BluetoothCharacteristic?>()
+          .firstWhere(
+            (item) =>
+                item != null &&
+                _sameUuid(item.uuid, DeviceContract.nordicUartTxUuid),
+            orElse: () => null,
+          );
       if (_rxCharacteristic == null || _txCharacteristic == null) {
         throw StateError('Nordic UART RX/TX characteristics were not found.');
       }
-      _log('characteristics found: RX=${_rxCharacteristic!.uuid}, TX=${_txCharacteristic!.uuid}');
-      if (!_rxCharacteristic!.properties.write && !_rxCharacteristic!.properties.writeWithoutResponse) {
+      _log(
+        'characteristics found: RX=${_rxCharacteristic!.uuid}, TX=${_txCharacteristic!.uuid}',
+      );
+      if (!_rxCharacteristic!.properties.write &&
+          !_rxCharacteristic!.properties.writeWithoutResponse) {
         throw StateError('Nordic UART RX is not writable.');
       }
-      if (!_txCharacteristic!.properties.notify && !_txCharacteristic!.properties.indicate) {
-        throw StateError('Nordic UART TX does not support notifications or indications.');
+      if (!_txCharacteristic!.properties.notify &&
+          !_txCharacteristic!.properties.indicate) {
+        throw StateError(
+          'Nordic UART TX does not support notifications or indications.',
+        );
       }
       await Future<void>.delayed(const Duration(milliseconds: 300));
       _ensureConnectedForSetup('notification subscription');
@@ -183,7 +205,9 @@ class BleDeviceConnection implements app.DeviceConnection {
       await _subscribeToNotifications(_txCharacteristic!);
       await _openDeveloperMode();
       _stateController.add(app.ConnectionState.connected);
-      _log('Nordic UART ready: RX=${_rxCharacteristic!.uuid}, TX=${_txCharacteristic!.uuid}');
+      _log(
+        'Nordic UART ready: RX=${_rxCharacteristic!.uuid}, TX=${_txCharacteristic!.uuid}',
+      );
       return true;
     } catch (error) {
       _log('connect/GATT failure: $error');
@@ -198,7 +222,9 @@ class BleDeviceConnection implements app.DeviceConnection {
       try {
         await _device?.disconnect();
       } catch (disconnectError) {
-        _log('disconnect after connection failure also failed: $disconnectError');
+        _log(
+          'disconnect after connection failure also failed: $disconnectError',
+        );
       }
       _device = null;
       _txCharacteristic = null;
@@ -256,6 +282,7 @@ class BleDeviceConnection implements app.DeviceConnection {
   @override
   Future<void> disconnect() async {
     _log('disconnect requested');
+    _invalidateCommands();
     try {
       await _connectionSubscription?.cancel();
       await _notificationSubscription?.cancel();
@@ -275,33 +302,31 @@ class BleDeviceConnection implements app.DeviceConnection {
     _developerModeOpen = false;
     _txCharacteristic = null;
     _rxCharacteristic = null;
-    final pending = _pendingResponse;
-    if (pending != null && !pending.isCompleted) {
-      pending.completeError(StateError('Device disconnected.'));
-    }
-    _pendingResponse = null;
-    _pendingCommand = null;
     _stateController.add(app.ConnectionState.disconnected);
     _log('disconnect complete');
   }
 
   void _ensureConnectedForSetup(String step) {
     if (!_isDeviceConnected) {
-      throw StateError('Device disconnected before $step. Reconnect and try again.');
+      throw StateError(
+        'Device disconnected before $step. Reconnect and try again.',
+      );
     }
   }
 
   Future<void> _startNotificationStream(
-      BluetoothCharacteristic characteristic,
-      ) async {
+    BluetoothCharacteristic characteristic,
+  ) async {
     await _notificationSubscription?.cancel();
-    _notificationSubscription = characteristic.onValueReceived.listen(_onNotification);
+    _notificationSubscription = characteristic.onValueReceived.listen(
+      _onNotification,
+    );
     _log('live-data stream subscribed: ${characteristic.uuid}');
   }
 
   Future<void> _subscribeToNotifications(
-      BluetoothCharacteristic characteristic,
-      ) async {
+    BluetoothCharacteristic characteristic,
+  ) async {
     if (_notificationsEnabled || characteristic.isNotifying) {
       _notificationsEnabled = true;
       _log('notifications already enabled: ${characteristic.uuid}');
@@ -340,8 +365,8 @@ class BleDeviceConnection implements app.DeviceConnection {
   }
 
   Future<void> _enableNotificationsWithRetry(
-      BluetoothCharacteristic characteristic,
-      ) async {
+    BluetoothCharacteristic characteristic,
+  ) async {
     const maxAttempts = 3;
     Object? lastError;
     for (var attempt = 1; attempt <= maxAttempts; attempt++) {
@@ -350,15 +375,18 @@ class BleDeviceConnection implements app.DeviceConnection {
       try {
         final enabled = await _runGatt(
           'setNotifyValue attempt $attempt for ${characteristic.uuid}',
-              () => characteristic.setNotifyValue(
+          () => characteristic.setNotifyValue(
             true,
             timeout: 15,
-            forceIndications: !characteristic.properties.notify &&
+            forceIndications:
+                !characteristic.properties.notify &&
                 characteristic.properties.indicate,
           ),
         );
         if (!enabled) {
-          throw StateError('Device does not expose a CCCD for ${characteristic.uuid}.');
+          throw StateError(
+            'Device does not expose a CCCD for ${characteristic.uuid}.',
+          );
         }
         _log('notify success on attempt $attempt');
         return;
@@ -368,19 +396,21 @@ class BleDeviceConnection implements app.DeviceConnection {
         if (!_isAndroidGattBusy(error) || attempt == maxAttempts) break;
         _ensureConnectedForSetup('notification retry');
         final retryDelay = Duration(seconds: 1 << (attempt - 1));
-        _log('Android GATT busy; retrying notification setup in ${retryDelay.inMilliseconds}ms');
+        _log(
+          'Android GATT busy; retrying notification setup in ${retryDelay.inMilliseconds}ms',
+        );
         await Future<void>.delayed(retryDelay);
       }
     }
     if (_isAndroidGattBusy(lastError ?? StateError('unknown error'))) {
       throw StateError(
         'Failed to subscribe to device notifications after 3 attempts. '
-            'Android Bluetooth is busy; disconnect, wait briefly, then reconnect.',
+        'Android Bluetooth is busy; disconnect, wait briefly, then reconnect.',
       );
     }
     throw StateError(
       'Failed to subscribe to device notifications. '
-          'The device did not accept its notification subscription; reconnect and try again.',
+      'The device did not accept its notification subscription; reconnect and try again.',
     );
   }
 
@@ -412,7 +442,13 @@ class BleDeviceConnection implements app.DeviceConnection {
   @override
   Future<CalibrationReading> read(String key) async {
     final response = await command(_readCommand(key));
-    return CalibrationReading(key: key, value: _decodeResponse(response), timestamp: DateTime.now(), direction: 'read', status: 'success');
+    return CalibrationReading(
+      key: key,
+      value: _decodeResponse(response),
+      timestamp: DateTime.now(),
+      direction: 'read',
+      status: 'success',
+    );
   }
 
   @override
@@ -445,39 +481,55 @@ class BleDeviceConnection implements app.DeviceConnection {
 
   @override
   Future<String> command(String command) async {
+    return _commandQueue.schedule(() => _commandInternal(command));
+  }
+
+  Future<String> _commandInternal(String command) async {
     _ensureReady();
-    if (_pendingResponse != null) throw StateError('Another device command is already awaiting a response.');
+    if (_pendingResponse != null) {
+      throw StateError(
+        'Another device command is already awaiting a response.',
+      );
+    }
     command = _normalizedCommand(command);
     if (_requiresDeveloperMode(command) && !_developerModeOpen) {
-      throw StateError('Developer mode is not unlocked. Reconnect and try again.');
+      throw StateError(
+        'Developer mode is not unlocked. Reconnect and try again.',
+      );
     }
     final completer = Completer<String>();
     _pendingResponse = completer;
     _pendingCommand = command;
     try {
       _log('writing command: $command');
-      final payload = utf8.encode(command.endsWith('\n') ? command : '$command\n');
+      final payload = utf8.encode(
+        command.endsWith('\n') ? command : '$command\n',
+      );
       final characteristic = _rxCharacteristic!;
       final withoutResponse =
           !characteristic.properties.write &&
-              characteristic.properties.writeWithoutResponse;
+          characteristic.properties.writeWithoutResponse;
       // Nordic UART firmware commonly uses the default 20-byte ATT payload.
       // Commands are plain byte streams, so it is safe to split a long SET_TIME
       // or SET_SN command while preserving its terminating newline. Prefer
       // write-with-response whenever the peripheral supports it so Android can
       // complete one GATT request before the next chunk is sent.
       for (var offset = 0; offset < payload.length; offset += 20) {
-        final end = (offset + 20 < payload.length) ? offset + 20 : payload.length;
+        final end = (offset + 20 < payload.length)
+            ? offset + 20
+            : payload.length;
         await _runGatt(
           'write command chunk ${offset ~/ 20 + 1} for $command',
-              () => characteristic.write(
+          () => characteristic.write(
             payload.sublist(offset, end),
             withoutResponse: withoutResponse,
             timeout: 15,
           ),
         );
       }
-      final response = await completer.future.timeout(AppConfig.connectionTimeout);
+      final response = await completer.future.timeout(
+        AppConfig.connectionTimeout,
+      );
       _log('command response: $response');
       return response;
     } catch (error) {
@@ -489,6 +541,16 @@ class BleDeviceConnection implements app.DeviceConnection {
         _pendingCommand = null;
       }
     }
+  }
+
+  void _invalidateCommands() {
+    _commandQueue.invalidate();
+    final pending = _pendingResponse;
+    if (pending != null && !pending.isCompleted) {
+      pending.completeError(StateError('Device disconnected.'));
+    }
+    _pendingResponse = null;
+    _pendingCommand = null;
   }
 
   void _ensureReady() {
@@ -594,9 +656,11 @@ class BleDeviceConnection implements app.DeviceConnection {
       case 'GET_STATUS':
         return _hasAnyKey(response, const ['batteryCount', 'devices', 'mesh']);
       case 'MAKE_MASTER':
-        return _isRole(response['role']) || response['result']?.toString().contains('MASTER') == true;
+        return _isRole(response['role']) ||
+            response['result']?.toString().contains('MASTER') == true;
       case 'MAKE_AVAILABLE':
-        return _isRole(response['role']) || response['result']?.toString().contains('AVAILABLE') == true;
+        return _isRole(response['role']) ||
+            response['result']?.toString().contains('AVAILABLE') == true;
       case 'RESET_TEMP_CAL':
         return response['result'] == 'TEMP_CAL_RESET';
       case 'RESET_VOLT_CAL':
@@ -606,15 +670,24 @@ class BleDeviceConnection implements app.DeviceConnection {
     }
     if (command.startsWith('CAL_TEMP:')) {
       return _hasAnyKey(response, const [
-        'detected_temp', 'detected_temperature', 'true_temp', 'temp_factor',
+        'detected_temp',
+        'detected_temperature',
+        'true_temp',
+        'temp_factor',
       ]);
     }
     if (command.startsWith('CAL_VOLT:')) {
       return _hasAnyKey(response, const [
-        'detected_volt', 'detected_voltage', 'true_volt', 'volt_factor', 'voltage_factor',
+        'detected_volt',
+        'detected_voltage',
+        'true_volt',
+        'volt_factor',
+        'voltage_factor',
       ]);
     }
-    return response['ok'] == true || response['success'] == true || response.containsKey('result');
+    return response['ok'] == true ||
+        response['success'] == true ||
+        response.containsKey('result');
   }
 
   bool _isTelemetry(Map<String, dynamic>? response) =>
@@ -625,24 +698,39 @@ class BleDeviceConnection implements app.DeviceConnection {
   bool _hasAnyKey(Map<String, dynamic> values, List<String> keys) =>
       keys.any(values.containsKey);
 
-  bool _isRole(dynamic value) =>
-      const {'MASTER', 'SLAVE', 'AVAILABLE'}.contains(value?.toString().toUpperCase());
+  bool _isRole(dynamic value) => const {
+    'MASTER',
+    'SLAVE',
+    'AVAILABLE',
+  }.contains(value?.toString().toUpperCase());
 
   String _readCommand(String key) => switch (key) {
-    'serial' => 'GET_SN', 'calibration' => 'GET_CAL', 'role' => 'GET_ROLE', 'clock' => 'GET_TIME', _ => throw ArgumentError('Unknown read key: $key'),
+    'serial' => 'GET_SN',
+    'calibration' => 'GET_CAL',
+    'role' => 'GET_ROLE',
+    'clock' => 'GET_TIME',
+    _ => throw ArgumentError('Unknown read key: $key'),
   };
   String _writeCommand(String key, dynamic value, DateTime? _) => switch (key) {
-    'serial' => 'SET_SN:$value', 'temperature' => 'CAL_TEMP:$value', 'voltage' => 'CAL_VOLT:$value',
+    'serial' => 'SET_SN:$value',
+    'temperature' => 'CAL_TEMP:$value',
+    'voltage' => 'CAL_VOLT:$value',
     'resetTemp' => 'RESET_TEMP_CAL',
     'resetVolt' => 'RESET_VOLT_CAL',
     'resetAll' => 'RESET_CAL',
-    'master' => 'MAKE_MASTER', 'available' => 'MAKE_AVAILABLE', 'clock' => 'SET_TIME:$value',
+    'master' => 'MAKE_MASTER',
+    'available' => 'MAKE_AVAILABLE',
+    'clock' => 'SET_TIME:$value',
     _ => throw ArgumentError('Unknown write key: $key'),
   };
   dynamic _decodeResponse(String response) {
     if (response.startsWith('SN:')) return response.substring(3);
     if (response.startsWith('TIME:')) return response.substring(5);
-    try { return jsonDecode(response); } on FormatException { return response; }
+    try {
+      return jsonDecode(response);
+    } on FormatException {
+      return response;
+    }
   }
 
   bool _sameUuid(Guid value, String expected) =>
@@ -653,9 +741,11 @@ class BleDeviceConnection implements app.DeviceConnection {
       _log('GATT service ${service.uuid}');
       for (final characteristic in service.characteristics) {
         final p = characteristic.properties;
-        _log('  characteristic ${characteristic.uuid}: '
-            'read=${p.read} notify=${p.notify} indicate=${p.indicate} '
-            'write=${p.write} writeWithoutResponse=${p.writeWithoutResponse}');
+        _log(
+          '  characteristic ${characteristic.uuid}: '
+          'read=${p.read} notify=${p.notify} indicate=${p.indicate} '
+          'write=${p.write} writeWithoutResponse=${p.writeWithoutResponse}',
+        );
       }
     }
   }
@@ -663,6 +753,8 @@ class BleDeviceConnection implements app.DeviceConnection {
   void _log(String message) {
     if (!kDebugMode) return;
     final bleId = _device?.remoteId.str ?? descriptor.bleDeviceId ?? 'unknown';
-    debugPrint('Ulink BLE ${DateTime.now().toIso8601String()} [$bleId]: $message');
+    debugPrint(
+      'Ulink BLE ${DateTime.now().toIso8601String()} [$bleId]: $message',
+    );
   }
 }

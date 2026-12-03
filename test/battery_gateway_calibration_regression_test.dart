@@ -28,4 +28,28 @@ void main() {
       expect(find.text('Calibration'), findsOneWidget);
     },
   );
+
+  testWidgets('opens one guarded voltage reference dialog', (tester) async {
+    final controller = ConnectionController()
+      ..descriptor = const DeviceDescriptor(
+        mode: TransportType.ble,
+        deviceId: 'BATTERY-123',
+      )
+      ..connectionState = device.ConnectionState.connected;
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<ConnectionController>.value(
+        value: controller,
+        child: const MaterialApp(home: CalibrationScreen()),
+      ),
+    );
+
+    await tester.tap(find.text('Calibration').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Calibrate Voltage'));
+    await tester.pump();
+
+    expect(find.text('True voltage reference'), findsOneWidget);
+    expect(find.byType(AlertDialog), findsOneWidget);
+  });
 }
