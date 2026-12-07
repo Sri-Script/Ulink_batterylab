@@ -166,8 +166,8 @@ class UlinkRepositoryUnflashApiGateway implements UlinkUnflashApiGateway {
     } on UlinkApiException catch (error) {
       if (error.statusCode != null) {
         await repository.discardPendingProvisioning();
-        throw const UlinkUnflashException(
-          'The server rejected the reset. The U-Link identity was cleared; reconcile this U-Link manually and do not reflash it.',
+        throw UlinkUnflashException(
+          'The server rejected the reset (HTTP ${error.statusCode}): ${error.message}. The U-Link identity was cleared; reconcile this U-Link manually and do not reflash it.',
           needsReconciliation: true,
         );
       }
@@ -274,9 +274,9 @@ class UlinkUnflashWorkflow {
       return ulinks;
     } on UlinkUnflashException {
       rethrow;
-    } on UlinkApiException catch (_) {
+    } on UlinkApiException catch (error) {
       throw UlinkUnflashException(
-        'Unflash stopped during ${stage.label.toLowerCase()}.',
+        'Unflash stopped during ${stage.label.toLowerCase()}: ${error.message}${error.statusCode == null ? '' : ' (HTTP ${error.statusCode})'}.',
         stage: stage,
       );
     } catch (_) {
@@ -331,15 +331,20 @@ class FlutterUlinkUnflashBleGateway implements UlinkUnflashBleGateway {
 
   @override
   Future<void> findAssigned(String ucode) async {
-    _assigned = await _scanOne(
-      (result) =>
-          UlinkAdvertisementMatcher.isAssignedName(
-            result.advertisementData.advName,
-            ucode,
-          ) &&
-          _hasConfiguredService(result),
+    final assigned = await _scanOne(
+      // Some Android scan results omit service UUIDs that are supplied in the
+      // scan response. The exact assigned name identifies the candidate here;
+      // [UlinkBleProvisioningClient.connect] then verifies the configured
+      // service and both required characteristics before any BLE command is
+      // sent.
+      (result) => UlinkAdvertisementMatcher.isAssignedDevice(
+        advertisedName: result.advertisementData.advName,
+        platformName: result.device.platformName,
+        ucode: ucode,
+      ),
     );
-    _knownRemoteId = _assigned!.device.remoteId.str;
+    _assigned = assigned;
+    _knownRemoteId = assigned.device.remoteId.str;
   }
 
   @override
@@ -350,8 +355,9 @@ class FlutterUlinkUnflashBleGateway implements UlinkUnflashBleGateway {
         'The selected assigned U-Link was not found.',
       );
     }
-    _client = UlinkBleProvisioningClient(config: _config);
-    await _client!.connect(assigned.device);
+    final client = UlinkBleProvisioningClient(config: _config);
+    _client = client;
+    await client.connect(assigned.device);
   }
 
   @override
@@ -367,20 +373,37 @@ class FlutterUlinkUnflashBleGateway implements UlinkUnflashBleGateway {
   }
 
   @override
-  Future<void> clearUcode(String ucode) => _client!.unflashUcode(ucode);
+  Future<void> clearUcode(String ucode) async {
+    final client = _client;
+    if (client == null) {
+      throw const UlinkUnflashException(
+        'The assigned U-Link is not connected.',
+      );
+    }
+    await client.unflashUcode(ucode);
+  }
 
   @override
-  Future<void> waitForRestart() =>
-      _client!.waitForDisconnect(const Duration(seconds: 12));
+  Future<void> waitForRestart() async {
+    final client = _client;
+    if (client == null) {
+      throw const UlinkUnflashException(
+        'The assigned U-Link is not connected.',
+      );
+    }
+    await client.waitForDisconnect(const Duration(seconds: 12));
+  }
 
   @override
   Future<void> verifyFactory() async {
     final matches = await _scanMatches(
-      (result) =>
-          UlinkAdvertisementMatcher.isFactoryName(
-            result.advertisementData.advName,
-          ) &&
-          _hasConfiguredService(result),
+      // As above, the service UUID cannot be reliably required in an Android
+      // advertisement. The remote ID recorded before the reset still ties the
+      // factory advertisement to the same physical U-Link.
+      (result) => UlinkAdvertisementMatcher.isFactoryDevice(
+        advertisedName: result.advertisementData.advName,
+        platformName: result.device.platformName,
+      ),
     );
     final known = _knownRemoteId;
     if (known != null &&
@@ -444,13 +467,13 @@ class FlutterUlinkUnflashBleGateway implements UlinkUnflashBleGateway {
       }
       if (found.isEmpty) {
         throw const UlinkUnflashException(
-          'No matching U-Link advertisement with the required service was found.',
+          'No assigned U-Link with the selected UCode was found over Bluetooth.',
         );
       }
       return found.values.toList(growable: false);
     } on TimeoutException {
       throw const UlinkUnflashException(
-        'No matching U-Link advertisement with the required service was found.',
+        'No assigned U-Link with the selected UCode was found over Bluetooth.',
       );
     } finally {
       await subscription.cancel();

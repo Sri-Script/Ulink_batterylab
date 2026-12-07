@@ -82,8 +82,9 @@ class UlinkFlashException implements Exception {
   factory UlinkFlashException.forStage(
     UlinkFlashStage stage, {
     bool manualRecovery = false,
+    String? detail,
   }) => UlinkFlashException(
-    stage.failureMessage,
+    detail == null ? stage.failureMessage : '${stage.failureMessage} $detail',
     manualRecovery: manualRecovery,
     stage: stage,
   );
@@ -104,8 +105,9 @@ class UlinkFlashResult {
   final List<ApiUlink> companyUlinks;
 }
 
-/// Name and service matching deliberately stay exact. Bare UCode compatibility
-/// is allowed only after the advertised service UUID is present.
+/// U-Link identity matching stays exact. Android may expose a peripheral's
+/// local name through [BluetoothDevice.platformName] rather than its scan
+/// advertisement, so callers may check both name sources.
 class UlinkAdvertisementMatcher {
   const UlinkAdvertisementMatcher._();
 
@@ -122,6 +124,19 @@ class UlinkAdvertisementMatcher {
 
   static bool isAssignedName(String advertisedName, String ucode) =>
       advertisedName == 'ULINK-$ucode' || advertisedName == ucode;
+
+  static bool isAssignedDevice({
+    required String advertisedName,
+    required String platformName,
+    required String ucode,
+  }) =>
+      isAssignedName(advertisedName, ucode) ||
+      isAssignedName(platformName, ucode);
+
+  static bool isFactoryDevice({
+    required String advertisedName,
+    required String platformName,
+  }) => isFactoryName(advertisedName) || isFactoryName(platformName);
 }
 
 abstract class UlinkFlashBleGateway {
@@ -364,6 +379,7 @@ class UlinkFlashWorkflow {
           throw UlinkFlashException.forStage(
             UlinkFlashStage.updatingServerAssignment,
             manualRecovery: true,
+            detail: _apiFailureDetail(error),
           );
         }
         try {
@@ -409,6 +425,17 @@ class UlinkFlashWorkflow {
       throw UlinkFlashException.forStage(
         currentStage,
         manualRecovery: error.manualRecovery,
+      );
+    } on UlinkApiException catch (error, stackTrace) {
+      _debugStage(
+        selection,
+        currentStage,
+        error: error,
+        stackTrace: stackTrace,
+      );
+      throw UlinkFlashException.forStage(
+        currentStage,
+        detail: _apiFailureDetail(error),
       );
     } catch (error, stackTrace) {
       _debugStage(
@@ -457,6 +484,11 @@ class UlinkFlashWorkflow {
       'apiAssignmentResult=${api.assignmentResult}$detail$stackDetail',
     );
   }
+}
+
+String _apiFailureDetail(UlinkApiException error) {
+  final status = error.statusCode == null ? '' : ' (HTTP ${error.statusCode})';
+  return 'API failure$status: ${error.message}';
 }
 
 String _redactDiagnosticCause(Object error) {

@@ -52,50 +52,50 @@ void main() {
   test('Demo flash provisioning payload uses AppType D', () {
     final request = ApiProvisioningRequest(
       kind: ApiProvisioningKind.ulink,
-      userId: 'u',
-      companyId: 'c',
-      ulinkId: 'l',
+      userId: '7',
+      companyId: '4',
+      ulinkId: '11',
       isFlashed: 1,
       appType: UlinkAppType.demo,
     );
     expect(request.toJson(), <String, dynamic>{
-      'UserId': 'u',
-      'CompanyID': 'c',
-      'UlinkID': 'l',
-      'AppType': 'D',
+      'UserId': 7,
+      'CompanyID': 4,
+      'UlinkID': 11,
       'IsFlashed': 1,
+      'AppType': 'D',
     });
   });
 
   test('Live flash provisioning payload uses AppType L', () {
     final request = ApiProvisioningRequest(
       kind: ApiProvisioningKind.ulink,
-      userId: 'u',
-      companyId: 'c',
-      ulinkId: 'l',
+      userId: '7',
+      companyId: '4',
+      ulinkId: '11',
       isFlashed: 1,
       appType: UlinkAppType.live,
     );
     expect(request.toJson()['AppType'], 'L');
   });
 
-  test('unflash provisioning payload uses an empty AppType', () {
+  test('unflash provisioning payload omits AppType', () {
     final request = ApiProvisioningRequest(
       kind: ApiProvisioningKind.ulink,
-      userId: 'u',
-      companyId: 'c',
-      ulinkId: 'l',
+      userId: '7',
+      companyId: '4',
+      ulinkId: '11',
       isFlashed: 0,
     );
-    expect(request.toJson()['AppType'], '');
+    expect(request.toJson().containsKey('AppType'), isFalse);
   });
 
   test('flash provisioning payload rejects a missing AppType', () {
     final request = ApiProvisioningRequest(
       kind: ApiProvisioningKind.ulink,
-      userId: 'u',
-      companyId: 'c',
-      ulinkId: 'l',
+      userId: '7',
+      companyId: '4',
+      ulinkId: '11',
       isFlashed: 1,
     );
     expect(request.toJson, throwsStateError);

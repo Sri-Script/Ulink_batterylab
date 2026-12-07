@@ -222,11 +222,8 @@ class ApiParamTemplate {
 
 enum ApiProvisioningKind { ulink, device }
 
-/// Deployment type required by the U-Link provisioning API when flashing.
-///
-/// A U-Link reset is deliberately represented by a null value in app code so
-/// the request model, rather than a widget or service string literal, emits
-/// the required empty API value.
+/// Deployment type selected by the Flash UI and sent with a flashed U-Link
+/// provisioning request.
 enum UlinkAppType {
   demo('D', 'Demo'),
   live('L', 'Live');
@@ -256,33 +253,39 @@ class ApiProvisioningRequest {
   final UlinkAppType? appType;
 
   JsonMap toJson() {
-    if (kind == ApiProvisioningKind.ulink) {
-      if (isFlashed != 0 && isFlashed != 1) {
-        throw StateError(
-          'A U-Link provisioning request must be flashed or unflashed.',
-        );
-      }
-      if (isFlashed == 1 && appType == null) {
-        throw StateError(
-          'A flashed U-Link provisioning request requires AppType.',
-        );
-      }
-      if (isFlashed == 0 && appType != null) {
-        throw StateError(
-          'An unflashed U-Link provisioning request must use an empty AppType.',
-        );
-      }
+    if (isFlashed != 0 && isFlashed != 1) {
+      throw StateError(
+        'A provisioning request must use an IsFlashed value of 0 or 1.',
+      );
+    }
+    if (kind == ApiProvisioningKind.ulink &&
+        isFlashed == 1 &&
+        appType == null) {
+      throw StateError(
+        'A flashed U-Link provisioning request requires AppType.',
+      );
     }
     return <String, dynamic>{
-      'UserId': userId,
-      if (companyId != null) 'CompanyID': companyId,
-      'UlinkID': ulinkId,
-      if (deviceId != null) 'DeviceID': deviceId,
-      if (kind == ApiProvisioningKind.ulink)
-        'AppType': isFlashed == 1 ? appType!.apiValue : '',
+      // Models retain string IDs for compatibility with server reads, but
+      // this v1 write contract requires numeric JSON identifiers.
+      'UserId': _provisioningId(userId, 'UserId'),
+      if (companyId != null)
+        'CompanyID': _provisioningId(companyId!, 'CompanyID'),
+      'UlinkID': _provisioningId(ulinkId, 'UlinkID'),
+      if (deviceId != null) 'DeviceID': _provisioningId(deviceId!, 'DeviceID'),
       'IsFlashed': isFlashed,
+      if (kind == ApiProvisioningKind.ulink && isFlashed == 1)
+        'AppType': appType!.apiValue,
     };
   }
+}
+
+int _provisioningId(String value, String field) {
+  final parsed = int.tryParse(value.trim());
+  if (parsed == null) {
+    throw StateError('$field must be a numeric API identifier.');
+  }
+  return parsed;
 }
 
 class PendingApiOperation {

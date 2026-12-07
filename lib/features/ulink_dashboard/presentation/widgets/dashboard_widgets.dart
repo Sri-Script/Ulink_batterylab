@@ -18,7 +18,9 @@ class AppCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final tokens = theme.extension<UlinkThemeTokens>()!;
+    final tokens = theme.extension<UlinkThemeTokens>();
+    final glow = tokens?.glow ?? Colors.transparent;
+    final cardShadow = tokens?.cardShadow ?? Colors.transparent;
     return Container(
       padding: padding,
       decoration: BoxDecoration(
@@ -29,12 +31,12 @@ class AppCard extends StatelessWidget {
               ? theme.colorScheme.primary.withValues(alpha: .55)
               : theme.colorScheme.outlineVariant,
         ),
-        boxShadow: accent && tokens.glow.alpha > 0
-            ? [BoxShadow(color: tokens.glow, blurRadius: 18)]
-            : tokens.cardShadow.alpha > 0
+        boxShadow: accent && glow.alpha > 0
+            ? [BoxShadow(color: glow, blurRadius: 18)]
+            : cardShadow.alpha > 0
             ? [
                 BoxShadow(
-                  color: tokens.cardShadow,
+                  color: cardShadow,
                   blurRadius: 16,
                   offset: const Offset(0, 6),
                 ),

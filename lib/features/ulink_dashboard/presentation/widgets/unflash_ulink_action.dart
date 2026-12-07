@@ -60,7 +60,7 @@ class _UlinkUnflashActionState extends State<UlinkUnflashAction> {
     setState(() => _starting = true);
     final password = await _askForPassword(
       context,
-      title: 'Confirm API password',
+      title: 'Confirm password',
       actionLabel: 'Sign in and continue',
     );
     if (password == null || !mounted) {

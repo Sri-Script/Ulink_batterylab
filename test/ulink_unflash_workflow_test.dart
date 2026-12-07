@@ -53,6 +53,32 @@ void main() {
     );
   });
 
+  test('BLE gateway rejects unflash operations without a connected client',
+      () async {
+    final gateway = FlutterUlinkUnflashBleGateway();
+
+    await expectLater(
+      gateway.clearUcode('U20260718220700'),
+      throwsA(
+        isA<UlinkUnflashException>().having(
+          (error) => error.message,
+          'message',
+          'The assigned U-Link is not connected.',
+        ),
+      ),
+    );
+    await expectLater(
+      gateway.waitForRestart(),
+      throwsA(
+        isA<UlinkUnflashException>().having(
+          (error) => error.message,
+          'message',
+          'The assigned U-Link is not connected.',
+        ),
+      ),
+    );
+  });
+
   test('assigned scan and post-reset verification names stay exact', () {
     const ucode = 'U20260718220700';
     expect(
@@ -66,6 +92,34 @@ void main() {
     );
     expect(UlinkAdvertisementMatcher.isFactoryName('ULINK'), isTrue);
     expect(UlinkAdvertisementMatcher.isFactoryName('ULINK-$ucode'), isFalse);
+  });
+
+  test('scan matching falls back to the Bluetooth platform name', () {
+    const ucode = 'U20260718220700';
+
+    expect(
+      UlinkAdvertisementMatcher.isAssignedDevice(
+        advertisedName: '',
+        platformName: 'ULINK-$ucode',
+        ucode: ucode,
+      ),
+      isTrue,
+    );
+    expect(
+      UlinkAdvertisementMatcher.isFactoryDevice(
+        advertisedName: '',
+        platformName: 'ULINK',
+      ),
+      isTrue,
+    );
+    expect(
+      UlinkAdvertisementMatcher.isAssignedDevice(
+        advertisedName: '',
+        platformName: 'ULINK-$ucode-OTHER',
+        ucode: ucode,
+      ),
+      isFalse,
+    );
   });
 
   test(

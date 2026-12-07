@@ -49,6 +49,34 @@ void main() {
     },
   );
 
+  testWidgets(
+    'unflash status remains safe under a plain MaterialApp theme',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ApiDevicesScreen(
+            company: const ApiCompany(cid: 'company-1', cName: 'Alpha'),
+            ulink: const ApiUlink(
+              uid: 'assigned-1',
+              uCode: 'U-ASSIGNED-1',
+              uif: true,
+            ),
+            session: _login().session,
+            repository: _repository(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('unflash-ulink')));
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('Preparing Unflash'), findsOneWidget);
+      expect(find.text('Confirm API password'), findsOneWidget);
+    },
+  );
+
   testWidgets('uses bottom navigation and preserves provision tab state', (
     tester,
   ) async {

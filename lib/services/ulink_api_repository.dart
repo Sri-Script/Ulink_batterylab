@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:developer' as developer;
 import 'dart:math';
 
 import 'package:http/http.dart' as http;
@@ -53,6 +54,7 @@ class UlinkApiRepository {
   final DateTime Function() _now;
   Future<ApiSession>? _refreshing;
   ApiSession? _session;
+  DateTime? _passwordLoginAtUtc;
 
   Future<ApiSession?> restoreSession() async =>
       _session ??= await _store.read();
@@ -94,6 +96,9 @@ class UlinkApiRepository {
     ).withAuthenticationId(_newUuid());
     await _store.save(session);
     _session = session;
+    // Refresh is not a password login. The timestamp is not persisted and
+    // never contains a credential.
+    _passwordLoginAtUtc = _now().toUtc();
     final payload = _payload(json);
     return ApiLoginResult(
       session: session,
@@ -165,27 +170,19 @@ class UlinkApiRepository {
     String? idempotencyKey,
     bool requireFreshAuthentication = false,
   }) async {
-    if (flashed && appType == null) {
-      throw ArgumentError.value(
-        appType,
-        'appType',
-        'A flashed U-Link provisioning request requires Demo or Live.',
-      );
-    }
-    if (!flashed && appType != null) {
-      throw ArgumentError.value(
-        appType,
-        'appType',
-        'An unflash request must use an empty AppType.',
-      );
-    }
     final session = await _validSession();
+    // Resetting identity is destructive. This repository-level guard prevents
+    // any future caller from bypassing the Unflash workflow's fresh-login UI.
+    final needsFreshPassword = !flashed || requireFreshAuthentication;
+    _requireRecentPasswordLogin(session, required: needsFreshPassword);
     final request = ApiProvisioningRequest(
       kind: ApiProvisioningKind.ulink,
       userId: session.userId,
       companyId: companyId,
       ulinkId: ulinkId,
       isFlashed: flashed ? 1 : 0,
+      // The request model requires AppType for a flashed U-Link and serializes
+      // its D/L wire value.
       appType: appType,
     );
     // Keep the exact operation persisted until the required post-write list
@@ -196,7 +193,7 @@ class UlinkApiRepository {
       request,
       idempotencyKey: idempotencyKey,
       clearPendingOnSuccess: false,
-      requireFreshAuthentication: requireFreshAuthentication,
+      requireFreshAuthentication: needsFreshPassword,
     );
     final ulinks = await getCompanyUlinks(
       userId: session.userId,
@@ -206,7 +203,8 @@ class UlinkApiRepository {
     return ulinks;
   }
 
-  Future<void> updateDeviceProvisioning({
+  Future<List<ApiDevice>> updateDeviceProvisioning({
+    required String companyId,
     required String ulinkId,
     required String deviceId,
     required bool flashed,
@@ -226,6 +224,13 @@ class UlinkApiRepository {
       isFlashed: flashed ? 1 : 0,
     );
     await _sendProvisioning(session, request, idempotencyKey: idempotencyKey);
+    // Return the authoritative, post-write device list so callers cannot
+    // mistake a successful BLE/provisioning step for refreshed UI state.
+    return getDevices(
+      userId: session.userId,
+      companyId: companyId,
+      ulinkId: ulinkId,
+    );
   }
 
   /// Retries only the exact operation previously persisted by this session.
@@ -248,21 +253,31 @@ class UlinkApiRepository {
       return false;
     }
     final validSession = await _validSession();
-    final response = await _client.put(
-      _uri(pending.endpoint),
-      headers: <String, String>{
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-        'Authorization': 'Bearer ${validSession.accessToken}',
-        'Idempotency-Key': pending.idempotencyKey,
-      },
-      body: jsonEncode(pending.body),
+    _requireRecentPasswordLogin(
+      validSession,
+      required: pending.requiresFreshAuthentication,
     );
-    final json = _decode(response);
-    if (response.statusCode != 200) _throwServer(json, response.statusCode);
-    _requireSuccess(json, statusCode: response.statusCode);
-    await _store.clearPending();
-    return true;
+    final response = await _authenticatedProvisioningPut(
+      endpoint: pending.endpoint,
+      body: pending.body,
+      idempotencyKey: pending.idempotencyKey,
+      session: validSession,
+    );
+    try {
+      final json = _decode(response);
+      if (response.statusCode != 200) _throwServer(json, response.statusCode);
+      _requireSuccess(json, statusCode: response.statusCode);
+      await _store.clearPending();
+      return true;
+    } on UlinkApiException catch (error) {
+      _logProvisioning(
+        event: 'failure',
+        endpoint: pending.endpoint,
+        statusCode: error.statusCode,
+        category: _failureCategory(error),
+      );
+      rethrow;
+    }
   }
 
   /// Use only after a definitive server rejection. Unknown results remain
@@ -294,15 +309,11 @@ class UlinkApiRepository {
     );
     await _store.savePending(pending);
     try {
-      final response = await _client.put(
-        _uri(endpoint),
-        headers: <String, String>{
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-          'Authorization': 'Bearer ${session.accessToken}',
-          'Idempotency-Key': key,
-        },
-        body: jsonEncode(body),
+      final response = await _authenticatedProvisioningPut(
+        endpoint: endpoint,
+        body: body,
+        idempotencyKey: key,
+        session: session,
       );
       final json = _decode(response);
       if (response.statusCode != 200) _throwServer(json, response.statusCode);
@@ -310,17 +321,143 @@ class UlinkApiRepository {
       if (clearPendingOnSuccess) {
         await _store.clearPending();
       }
-    } on UlinkApiException {
+    } on UlinkApiException catch (error) {
       // Keep the exact pending body/key so the caller can explicitly retry an
       // unknown result with the same operation identity and session.
+      _logProvisioning(
+        event: 'failure',
+        endpoint: endpoint,
+        statusCode: error.statusCode,
+        category: _failureCategory(error),
+      );
       rethrow;
     } on Exception {
       // Keep the exact pending body/key so a lost response can be retried with
       // the same idempotency key instead of creating a second assignment.
+      _logProvisioning(
+        event: 'failure',
+        endpoint: endpoint,
+        category: 'unknown_outcome',
+      );
       throw const UlinkApiException(
         'The server response was lost. Retrying the same assignment.',
       );
     }
+  }
+
+  /// An operation is sent once, then retried only once after a 401 refresh.
+  /// The persisted payload and idempotency key are reused exactly.
+  Future<http.Response> _authenticatedProvisioningPut({
+    required String endpoint,
+    required JsonMap body,
+    required String idempotencyKey,
+    required ApiSession session,
+  }) async {
+    var current = session;
+    var response = await _putProvisioning(
+      endpoint: endpoint,
+      body: body,
+      idempotencyKey: idempotencyKey,
+      session: current,
+    );
+    if (response.statusCode == 401) {
+      _logProvisioning(
+        event: 'refreshing_after_401',
+        endpoint: endpoint,
+        statusCode: 401,
+        category: 'authentication',
+      );
+      current = await _refresh();
+      response = await _putProvisioning(
+        endpoint: endpoint,
+        body: body,
+        idempotencyKey: idempotencyKey,
+        session: current,
+      );
+    }
+    return response;
+  }
+
+  Future<http.Response> _putProvisioning({
+    required String endpoint,
+    required JsonMap body,
+    required String idempotencyKey,
+    required ApiSession session,
+  }) async {
+    _logProvisioning(event: 'dispatching', endpoint: endpoint);
+    try {
+      final response = await _client.put(
+        _uri(endpoint),
+        headers: <String, String>{
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+          'Authorization': 'Bearer ${session.accessToken}',
+          'Idempotency-Key': idempotencyKey,
+        },
+        body: jsonEncode(body),
+      );
+      _logProvisioning(
+        event: 'response',
+        endpoint: endpoint,
+        statusCode: response.statusCode,
+        category: response.statusCode == 200
+            ? 'response_received'
+            : 'http_failure',
+      );
+      return response;
+    } on http.ClientException {
+      _logProvisioning(
+        event: 'failure',
+        endpoint: endpoint,
+        category: 'transport',
+      );
+      rethrow;
+    } on TimeoutException {
+      _logProvisioning(
+        event: 'failure',
+        endpoint: endpoint,
+        category: 'timeout',
+      );
+      rethrow;
+    }
+  }
+
+  void _requireRecentPasswordLogin(
+    ApiSession session, {
+    required bool required,
+  }) {
+    if (!required) return;
+    final at = _passwordLoginAtUtc;
+    if (session.authenticationId == null ||
+        at == null ||
+        _now().toUtc().difference(at) > const Duration(minutes: 5)) {
+      throw const UlinkApiException(
+        'A successful password sign-in from the last five minutes is required.',
+      );
+    }
+  }
+
+  void _logProvisioning({
+    required String event,
+    required String endpoint,
+    int? statusCode,
+    String? category,
+  }) {
+    // Deliberately excludes all headers, secrets, idempotency keys and bodies.
+    developer.log(
+      'event=$event method=PUT path=$endpoint '
+      'status=${statusCode?.toString() ?? 'not_available'} '
+      'category=${category ?? 'not_applicable'}',
+      name: 'UlinkApi.provisioning',
+    );
+  }
+
+  String _failureCategory(UlinkApiException error) {
+    if (error.statusCode != null) return 'server';
+    final message = error.message.toLowerCase();
+    if (message.contains('invalid response')) return 'parse';
+    if (message.contains('session')) return 'session';
+    return 'transport_or_unknown';
   }
 
   Future<List<T>> _readList<T>(
@@ -492,7 +629,7 @@ JsonMap _decode(http.Response response) {
 }
 
 void _requireSuccess(JsonMap json, {int? statusCode}) {
-  if (json['Result'] == 1 || json['Result'] == true) return;
+  if (json['Result'] == 1) return;
   _throwServer(json, statusCode);
 }
 
