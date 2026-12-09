@@ -79,7 +79,7 @@ void main() {
     expect(request.toJson()['AppType'], 'L');
   });
 
-  test('unflash provisioning payload omits AppType', () {
+  test('unflash provisioning payload sends an empty AppType', () {
     final request = ApiProvisioningRequest(
       kind: ApiProvisioningKind.ulink,
       userId: '7',
@@ -87,7 +87,7 @@ void main() {
       ulinkId: '11',
       isFlashed: 0,
     );
-    expect(request.toJson().containsKey('AppType'), isFalse);
+    expect(request.toJson()['AppType'], '');
   });
 
   test('flash provisioning payload rejects a missing AppType', () {

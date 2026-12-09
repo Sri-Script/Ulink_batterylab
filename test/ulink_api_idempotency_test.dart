@@ -75,7 +75,7 @@ void main() {
           'CompanyID': 4,
           'UlinkID': 11,
           'IsFlashed': flow.flashed ? 1 : 0,
-          if (flow.flashed) 'AppType': flow.appType!.apiValue,
+          'AppType': flow.flashed ? flow.appType!.apiValue : '',
         });
       });
     }
@@ -150,6 +150,7 @@ void main() {
         companyId: '4',
         ulinkId: '11',
         flashed: true,
+        appType: UlinkAppType.demo,
       );
 
       expect(puts, 2);
@@ -185,6 +186,7 @@ void main() {
           companyId: '4',
           ulinkId: '11',
           flashed: true,
+          appType: UlinkAppType.demo,
         ),
         throwsA(isA<UlinkApiException>()),
       );
@@ -207,6 +209,7 @@ void main() {
         companyId: '4',
         ulinkId: '11',
         flashed: true,
+        appType: UlinkAppType.demo,
       ),
       throwsA(
         isA<UlinkApiException>()
@@ -258,6 +261,7 @@ void main() {
         companyId: 'company-4',
         ulinkId: '11',
         flashed: true,
+        appType: UlinkAppType.demo,
       ),
       throwsA(isA<StateError>()),
     );

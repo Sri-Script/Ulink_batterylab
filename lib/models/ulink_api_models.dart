@@ -274,8 +274,8 @@ class ApiProvisioningRequest {
       'UlinkID': _provisioningId(ulinkId, 'UlinkID'),
       if (deviceId != null) 'DeviceID': _provisioningId(deviceId!, 'DeviceID'),
       'IsFlashed': isFlashed,
-      if (kind == ApiProvisioningKind.ulink && isFlashed == 1)
-        'AppType': appType!.apiValue,
+      if (kind == ApiProvisioningKind.ulink)
+        'AppType': isFlashed == 1 ? appType!.apiValue : '',
     };
   }
 }

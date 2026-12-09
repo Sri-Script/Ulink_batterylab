@@ -123,7 +123,7 @@ void main() {
   });
 
   test(
-    'unflash API update follows positive ACK and exact ULINK verification',
+    'unflash API update follows positive ACK and precedes exact ULINK verification',
     () async {
       final log = <String>[];
       final api = _FakeApi(log);
@@ -134,11 +134,27 @@ void main() {
       expect(result.single.uif, isFalse);
       expect(
         log.indexOf('api-update'),
-        greaterThan(log.indexOf('ble-verify-ulink')),
+        greaterThan(log.indexOf('ble-clear')),
+      );
+      expect(
+        log.indexOf('ble-verify-ulink'),
+        greaterThan(log.indexOf('api-update')),
       );
       expect(log.where((item) => item == 'ble-clear'), hasLength(1));
     },
   );
+
+  test('verify failure after a positive ACK and PUT still completes', () async {
+    final log = <String>[];
+    final api = _FakeApi(log);
+    final result = await UlinkUnflashWorkflow(
+      ble: _FakeBle(log, verifyFails: true),
+      api: api,
+    ).run(_selection(), onProgress: (_) {});
+
+    expect(result.single.uif, isFalse);
+    expect(api.updateCalls, 1);
+  });
 
   test('fresh-login preflight failure prevents all BLE work', () async {
     final log = <String>[];
@@ -170,6 +186,23 @@ void main() {
       expect(log, isNot(contains('ble-verify-ulink')));
     },
   );
+
+  test('PUT HTTP failure still requires reconciliation', () async {
+    final log = <String>[];
+    await expectLater(
+      UlinkUnflashWorkflow(
+        ble: _FakeBle(log),
+        api: _FakeApi(log, updateHttpFails: true),
+      ).run(_selection(), onProgress: (_) {}),
+      throwsA(
+        isA<UlinkUnflashException>().having(
+          (error) => error.needsReconciliation,
+          'needsReconciliation',
+          isTrue,
+        ),
+      ),
+    );
+  });
 }
 
 UlinkUnflashSelection _selection() => UlinkUnflashSelection(
@@ -188,9 +221,10 @@ UlinkUnflashSelection _selection() => UlinkUnflashSelection(
 );
 
 class _FakeBle implements UlinkUnflashBleGateway {
-  _FakeBle(this.log, {this.clearFails = false});
+  _FakeBle(this.log, {this.clearFails = false, this.verifyFails = false});
   final List<String> log;
   final bool clearFails;
+  final bool verifyFails;
   @override
   Future<void> clearUcode(String ucode) async {
     log.add('ble-clear');
@@ -208,15 +242,24 @@ class _FakeBle implements UlinkUnflashBleGateway {
   @override
   Future<void> prepare() async => log.add('ble-prepare');
   @override
-  Future<void> verifyFactory() async => log.add('ble-verify-ulink');
+  Future<void> verifyFactory() async {
+    log.add('ble-verify-ulink');
+    if (verifyFails) throw const UlinkSettingsException('not advertising');
+  }
   @override
   Future<void> waitForRestart() async => log.add('ble-restart');
 }
 
 class _FakeApi implements UlinkUnflashApiGateway {
-  _FakeApi(this.log, {this.rejectPreflight = false});
+  _FakeApi(
+    this.log, {
+    this.rejectPreflight = false,
+    this.updateHttpFails = false,
+  });
   final List<String> log;
   final bool rejectPreflight;
+  final bool updateHttpFails;
+  int updateCalls = 0;
   @override
   Future<ApiLoginResult> authenticateFreshly({
     required String username,
@@ -233,6 +276,13 @@ class _FakeApi implements UlinkUnflashApiGateway {
   @override
   Future<List<ApiUlink>> updateCleared(UlinkUnflashSelection selection) async {
     log.add('api-update');
+    updateCalls += 1;
+    if (updateHttpFails) {
+      throw const UlinkUnflashException(
+        'The server rejected the reset (HTTP 409): already assigned.',
+        needsReconciliation: true,
+      );
+    }
     return [
       ApiUlink(uid: selection.ulink.uid, uCode: selection.ucode, uif: false),
     ];

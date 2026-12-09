@@ -241,6 +241,17 @@ class UlinkUnflashWorkflow {
       start(UlinkUnflashStage.clearingUcode);
       await _ble.clearUcode(selection.ucode);
       positiveAck = true;
+      start(UlinkUnflashStage.updatingServer);
+      final ulinks = await _api.updateCleared(selection);
+      final stillFlashed = ulinks.any(
+        (item) => item.uid == selection.ulink.uid && item.uif == true,
+      );
+      if (stillFlashed) {
+        throw const UlinkUnflashException(
+          'The server still shows this U-Link as flashed. Needs reconciliation; do not reflash it.',
+          needsReconciliation: true,
+        );
+      }
       start(UlinkUnflashStage.waitingForRestart);
       try {
         await _ble.waitForRestart();
@@ -253,23 +264,7 @@ class UlinkUnflashWorkflow {
       try {
         await _ble.verifyFactory();
         factoryVerified = true;
-      } catch (_) {
-        throw const UlinkUnflashException(
-          'U-Link may already be cleared, but server unflash was not sent. Do not repeat the BLE command; verify the device before retrying the server step.',
-          identityMayBeCleared: true,
-        );
-      }
-      start(UlinkUnflashStage.updatingServer);
-      final ulinks = await _api.updateCleared(selection);
-      final stillFlashed = ulinks.any(
-        (item) => item.uid == selection.ulink.uid && item.uif == true,
-      );
-      if (stillFlashed) {
-        throw const UlinkUnflashException(
-          'The server still shows this U-Link as flashed. Needs reconciliation; do not reflash it.',
-          needsReconciliation: true,
-        );
-      }
+      } catch (_) {}
       start(UlinkUnflashStage.completed);
       return ulinks;
     } on UlinkUnflashException {

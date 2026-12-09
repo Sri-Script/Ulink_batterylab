@@ -139,7 +139,7 @@ void main() {
   });
 
   test(
-    'API update follows positive ACK and assigned advertisement verification',
+    'positive ACK updates the server before assigned advertisement verification',
     () async {
       final log = <String>[];
       final ble = _FakeBle(log);
@@ -152,7 +152,11 @@ void main() {
       expect(result.companyUlinks.single.uif, isTrue);
       expect(
         log.indexOf('api-update'),
-        greaterThan(log.indexOf('ble-verify-assigned')),
+        greaterThan(log.indexOf('ble-write')),
+      );
+      expect(
+        log.indexOf('ble-verify-assigned'),
+        greaterThan(log.indexOf('api-update')),
       );
       expect(ble.writeCalls, 1);
       expect(ble.resetCalls, 0);
@@ -160,21 +164,106 @@ void main() {
   );
 
   test(
-    'disconnect before positive acknowledgement reconciles but never updates API',
+    'lost or wrong acknowledgement reconciles but never updates API',
+    () async {
+      for (final writeFailure in [
+        'lost acknowledgement',
+        'wrong acknowledgement',
+      ]) {
+        final log = <String>[];
+        final ble = _FakeBle(log, writeFailure: writeFailure);
+        final api = _FakeApi(log);
+        await expectLater(
+          UlinkFlashWorkflow(
+            ble: ble,
+            api: api,
+          ).run(_selection(), onProgress: (_) {}),
+          throwsA(isA<UlinkFlashException>()),
+        );
+        expect(ble.writeCalls, 1);
+        expect(log, contains('ble-verify-assigned'));
+        expect(api.updateCalls, 0);
+      }
+    },
+  );
+
+  test(
+    'saved server assignment is reported when assigned advertisement verification fails',
     () async {
       final log = <String>[];
-      final ble = _FakeBle(log, writeFails: true);
       final api = _FakeApi(log);
       await expectLater(
         UlinkFlashWorkflow(
-          ble: ble,
+          ble: _FakeBle(log, verifyFails: true),
           api: api,
         ).run(_selection(), onProgress: (_) {}),
-        throwsA(isA<UlinkFlashException>()),
+        throwsA(
+          isA<UlinkFlashException>()
+              .having(
+                (error) => error.serverAssignmentSaved,
+                'serverAssignmentSaved',
+                isTrue,
+              )
+              .having(
+                (error) => error.message,
+                'message',
+                contains('server assignment was saved'),
+              ),
+        ),
       );
-      expect(ble.writeCalls, 1);
-      expect(log, contains('ble-verify-assigned'));
-      expect(log, isNot(contains('api-update')));
+      expect(api.updateCalls, 1);
+    },
+  );
+
+  test(
+    'lost ACK and failed verification does not report a saved server assignment',
+    () async {
+      final log = <String>[];
+      final api = _FakeApi(log);
+      await expectLater(
+        UlinkFlashWorkflow(
+          ble: _FakeBle(
+            log,
+            writeFailure: 'lost acknowledgement',
+            verifyFails: true,
+          ),
+          api: api,
+        ).run(_selection(), onProgress: (_) {}),
+        throwsA(
+          isA<UlinkFlashException>().having(
+            (error) => error.serverAssignmentSaved,
+            'serverAssignmentSaved',
+            isFalse,
+          ),
+        ),
+      );
+      expect(api.updateCalls, 0);
+    },
+  );
+
+  test(
+    'assignment HTTP failure retains manual recovery and status detail',
+    () async {
+      final log = <String>[];
+      await expectLater(
+        UlinkFlashWorkflow(
+          ble: _FakeBle(log),
+          api: _FakeApi(log, assignmentHttpFailure: true),
+        ).run(_selection(), onProgress: (_) {}),
+        throwsA(
+          isA<UlinkFlashException>()
+              .having(
+                (error) => error.manualRecovery,
+                'manualRecovery',
+                isTrue,
+              )
+              .having(
+                (error) => error.message,
+                'message',
+                contains('HTTP 409'),
+              ),
+        ),
+      );
     },
   );
 
@@ -249,9 +338,10 @@ UlinkFlashSelection _selection() => UlinkFlashSelection(
 );
 
 class _FakeBle implements UlinkFlashBleGateway {
-  _FakeBle(this.log, {this.writeFails = false});
+  _FakeBle(this.log, {this.writeFailure, this.verifyFails = false});
   final List<String> log;
-  final bool writeFails;
+  final String? writeFailure;
+  final bool verifyFails;
   int writeCalls = 0;
   int resetCalls = 0;
 
@@ -270,22 +360,29 @@ class _FakeBle implements UlinkFlashBleGateway {
   }
 
   @override
-  Future<void> verifyAssigned(String ucode) async =>
-      log.add('ble-verify-assigned');
+  Future<void> verifyAssigned(String ucode) async {
+    log.add('ble-verify-assigned');
+    if (verifyFails) throw const UlinkSettingsException('not advertising');
+  }
   @override
   Future<void> waitForRestart() async => log.add('ble-restart');
   @override
   Future<void> writeUcode(String ucode) async {
     writeCalls += 1;
     log.add('ble-write');
-    if (writeFails) throw const UlinkSettingsException('disconnected');
+    if (writeFailure != null) throw UlinkSettingsException(writeFailure!);
   }
 }
 
 class _FakeApi implements UlinkFlashApiGateway {
-  _FakeApi(this.log, {this.loseFirstAssignmentResponse = false});
+  _FakeApi(
+    this.log, {
+    this.loseFirstAssignmentResponse = false,
+    this.assignmentHttpFailure = false,
+  });
   final List<String> log;
   final bool loseFirstAssignmentResponse;
+  final bool assignmentHttpFailure;
   int updateCalls = 0;
   int retryCalls = 0;
 
@@ -296,6 +393,9 @@ class _FakeApi implements UlinkFlashApiGateway {
   Future<List<ApiUlink>> updateAssignment(UlinkFlashSelection selection) async {
     updateCalls += 1;
     log.add('api-update');
+    if (assignmentHttpFailure) {
+      throw const UlinkApiException('already assigned', statusCode: 409);
+    }
     if (loseFirstAssignmentResponse) {
       throw const UlinkApiException('lost response');
     }

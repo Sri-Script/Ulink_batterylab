@@ -76,21 +76,25 @@ class UlinkFlashException implements Exception {
   const UlinkFlashException(
     this.message, {
     this.manualRecovery = false,
+    this.serverAssignmentSaved = false,
     this.stage,
   });
 
   factory UlinkFlashException.forStage(
     UlinkFlashStage stage, {
     bool manualRecovery = false,
+    bool serverAssignmentSaved = false,
     String? detail,
   }) => UlinkFlashException(
     detail == null ? stage.failureMessage : '${stage.failureMessage} $detail',
     manualRecovery: manualRecovery,
+    serverAssignmentSaved: serverAssignmentSaved,
     stage: stage,
   );
 
   final String message;
   final bool manualRecovery;
+  final bool serverAssignmentSaved;
   final UlinkFlashStage? stage;
   @override
   String toString() => message;
@@ -322,6 +326,52 @@ class UlinkFlashWorkflow {
         // was lost. Scan to reconcile, but never resend the command.
       }
 
+      late List<ApiUlink> companyUlinks;
+      if (positiveAck) {
+        beginStage(UlinkFlashStage.updatingServerAssignment);
+        try {
+          companyUlinks = await _api.updateAssignment(selection);
+        } on UlinkApiException catch (error, stackTrace) {
+          _debugStage(
+            selection,
+            UlinkFlashStage.updatingServerAssignment,
+            error: error,
+            stackTrace: stackTrace,
+          );
+          if (error.statusCode != null) {
+            throw UlinkFlashException.forStage(
+              UlinkFlashStage.updatingServerAssignment,
+              manualRecovery: true,
+              detail: _apiFailureDetail(error),
+            );
+          }
+          try {
+            companyUlinks = await _api.retryPendingAssignment(selection);
+          } catch (retryError, stackTrace) {
+            _debugStage(
+              selection,
+              UlinkFlashStage.updatingServerAssignment,
+              error: retryError,
+              stackTrace: stackTrace,
+            );
+            throw UlinkFlashException.forStage(
+              UlinkFlashStage.updatingServerAssignment,
+              manualRecovery: true,
+            );
+          }
+        }
+        final confirmed = companyUlinks.any(
+          (ulink) => ulink.uCode == selection.ucode && ulink.uif == true,
+        );
+        if (!confirmed) {
+          throw UlinkFlashException.forStage(
+            UlinkFlashStage.updatingServerAssignment,
+            manualRecovery: true,
+          );
+        }
+        completeStage(UlinkFlashStage.updatingServerAssignment);
+      }
+
       beginStage(UlinkFlashStage.waitingForRestart);
       try {
         await _ble.waitForRestart();
@@ -351,62 +401,26 @@ class UlinkFlashWorkflow {
           error: error,
           stackTrace: stackTrace,
         );
+        if (positiveAck) {
+          throw UlinkFlashException(
+            'The server assignment was saved, but the U-Link was not seen '
+            'advertising. Power-cycle the U-Link and refresh.',
+            manualRecovery: true,
+            serverAssignmentSaved: true,
+            stage: UlinkFlashStage.verifyingAssignedUlink,
+          );
+        }
         throw UlinkFlashException.forStage(
           UlinkFlashStage.verifyingAssignedUlink,
           manualRecovery: true,
         );
       }
-
       if (!positiveAck) {
         throw UlinkFlashException.forStage(
           UlinkFlashStage.writingUcode,
           manualRecovery: true,
         );
       }
-
-      beginStage(UlinkFlashStage.updatingServerAssignment);
-      List<ApiUlink> companyUlinks;
-      try {
-        companyUlinks = await _api.updateAssignment(selection);
-      } on UlinkApiException catch (error, stackTrace) {
-        _debugStage(
-          selection,
-          UlinkFlashStage.updatingServerAssignment,
-          error: error,
-          stackTrace: stackTrace,
-        );
-        if (error.statusCode != null) {
-          throw UlinkFlashException.forStage(
-            UlinkFlashStage.updatingServerAssignment,
-            manualRecovery: true,
-            detail: _apiFailureDetail(error),
-          );
-        }
-        try {
-          companyUlinks = await _api.retryPendingAssignment(selection);
-        } catch (retryError, stackTrace) {
-          _debugStage(
-            selection,
-            UlinkFlashStage.updatingServerAssignment,
-            error: retryError,
-            stackTrace: stackTrace,
-          );
-          throw UlinkFlashException.forStage(
-            UlinkFlashStage.updatingServerAssignment,
-            manualRecovery: true,
-          );
-        }
-      }
-      final confirmed = companyUlinks.any(
-        (ulink) => ulink.uCode == selection.ucode && ulink.uif == true,
-      );
-      if (!confirmed) {
-        throw UlinkFlashException.forStage(
-          UlinkFlashStage.updatingServerAssignment,
-          manualRecovery: true,
-        );
-      }
-      completeStage(UlinkFlashStage.updatingServerAssignment);
       final settingsClient = await _ble.reconnectForSettings();
       beginStage(UlinkFlashStage.completed);
       completeStage(UlinkFlashStage.completed);

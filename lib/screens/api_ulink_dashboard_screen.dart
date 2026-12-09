@@ -232,6 +232,20 @@ class _ApiSiDashboardScreenState extends State<ApiSiDashboardScreen> {
       );
     } on UlinkFlashException catch (error) {
       if (mounted) setState(() => _flashError = error.message);
+      if (error.serverAssignmentSaved) {
+        if (mounted) {
+          setState(() {
+            _selectedStock = null;
+            _selectedStockIsAttachCandidate = false;
+            _selectedAppType = null;
+          });
+        }
+        await _refreshAfterWorkflow(
+          company: company,
+          ulink: stock,
+          shouldBeAssignedAndFlashed: true,
+        );
+      }
     } catch (_) {
       if (mounted) {
         setState(
