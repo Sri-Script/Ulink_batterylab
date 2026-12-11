@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'scan_result_glass_card.dart';
+
 class ScannedUcodeCard extends StatelessWidget {
   const ScannedUcodeCard({
     super.key,
@@ -15,19 +17,55 @@ class ScannedUcodeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Card(
-      child: Padding(
+    final colors = theme.colorScheme;
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(28),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            colors.primary.withValues(alpha: .88),
+            colors.tertiary.withValues(alpha: .76),
+          ],
+        ),
+      ),
+      padding: const EdgeInsets.all(1),
+      child: ScanResultGlassCard(
         padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(contentLabel, style: theme.textTheme.labelLarge),
+            Row(
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: colors.primaryContainer,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.qr_code_2_outlined,
+                    color: colors.onPrimaryContainer,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Text(
+                  contentLabel,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: colors.primary,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
+            ),
             const SizedBox(height: 12),
             SelectionArea(
               child: Text(
                 content,
                 style: theme.textTheme.headlineSmall?.copyWith(
-                  color: theme.colorScheme.primary,
+                  color: colors.onSurface,
                   fontWeight: FontWeight.w800,
                   letterSpacing: .5,
                 ),
@@ -38,7 +76,9 @@ class ScannedUcodeCard extends StatelessWidget {
               children: [
                 Text(
                   '${content.characters.length} characters',
-                  style: theme.textTheme.bodyMedium,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
                 ),
                 const Spacer(),
                 IconButton.filledTonal(
