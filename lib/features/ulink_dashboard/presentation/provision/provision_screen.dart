@@ -217,61 +217,57 @@ class ProvisionScreen extends StatelessWidget {
                 flashError != null ||
                 settingsAvailable) ...[
               const SizedBox(height: AppTokens.s16),
-              AnimatedSwitcher(
-                duration: const Duration(milliseconds: 240),
-                child: AppCard(
-                  key: ValueKey('$flashStage-$flashError-$settingsAvailable'),
-                  accent:
-                      flashError == null &&
-                      (flashStage != null || settingsAvailable),
-                  padding: const EdgeInsets.all(AppTokens.s16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Flash status',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
+              AppCard(
+                accent:
+                    flashError == null &&
+                    (flashStage != null || settingsAvailable),
+                padding: const EdgeInsets.all(AppTokens.s16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Flash status',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: AppTokens.s12),
+                    if (flashError != null)
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.error_outline,
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                          const SizedBox(width: AppTokens.s8),
+                          Expanded(child: Text(flashError!)),
+                        ],
+                      )
+                    else if (settingsAvailable)
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.check_circle_outline,
+                            color: Theme.of(
+                              context,
+                            ).extension<UlinkThemeTokens>()!.success,
+                          ),
+                          const SizedBox(width: AppTokens.s8),
+                          const Text('Ulink provisioned'),
+                        ],
+                      )
+                    else ...[
+                      const LinearProgressIndicator(),
                       const SizedBox(height: AppTokens.s12),
-                      if (flashError != null)
-                        Row(
-                          children: [
-                            Icon(
-                              Icons.error_outline,
-                              color: Theme.of(context).colorScheme.error,
-                            ),
-                            const SizedBox(width: AppTokens.s8),
-                            Expanded(child: Text(flashError!)),
-                          ],
-                        )
-                      else if (settingsAvailable)
-                        Row(
-                          children: [
-                            Icon(
-                              Icons.check_circle_outline,
-                              color: Theme.of(
-                                context,
-                              ).extension<UlinkThemeTokens>()!.success,
-                            ),
-                            const SizedBox(width: AppTokens.s8),
-                            const Text('Ulink provisioned'),
-                          ],
-                        )
-                      else ...[
-                        const LinearProgressIndicator(),
-                        const SizedBox(height: AppTokens.s12),
-                        Text(flashStage?.label ?? 'Preparing Ulink'),
-                      ],
-                      if (settingsAvailable) ...[
-                        const SizedBox(height: AppTokens.s12),
-                        PrimaryActionButton(
-                          label: 'Open Ulink Settings',
-                          icon: Icons.settings_bluetooth,
-                          onPressed: onOpenSettings,
-                        ),
-                      ],
+                      Text(flashStage?.label ?? 'Preparing Ulink'),
                     ],
-                  ),
+                    if (settingsAvailable) ...[
+                      const SizedBox(height: AppTokens.s12),
+                      PrimaryActionButton(
+                        label: 'Open Ulink Settings',
+                        icon: Icons.settings_bluetooth,
+                        onPressed: onOpenSettings,
+                      ),
+                    ],
+                  ],
                 ),
               ),
             ],
@@ -380,6 +376,7 @@ class _AssignedUlinks extends StatelessWidget {
                 (ulink) => Padding(
                   padding: const EdgeInsets.only(bottom: AppTokens.s8),
                   child: AppCard(
+                    solid: true,
                     padding: const EdgeInsets.all(AppTokens.s12),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
