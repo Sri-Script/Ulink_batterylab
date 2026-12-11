@@ -54,49 +54,131 @@ class _VtmTerminalScreenState extends State<VtmTerminalScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text('${widget.name} UART')),
-    body: Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        children: [
-          const Text('Connected to Battery Mobile ESP. No Ulink commands are sent automatically.'),
-          if (widget.connection.diagnostics.isNotEmpty)
-            SelectableText('Diagnostics: ${widget.connection.diagnostics}'),
-          const SizedBox(height: 12),
-          Expanded(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                border: Border.all(color: Theme.of(context).colorScheme.outline),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: ListView.builder(
-                padding: const EdgeInsets.all(12),
-                itemCount: _messages.length,
-                itemBuilder: (_, index) => SelectableText(_messages[index]),
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _input,
-                  enabled: !_sending,
-                  onSubmitted: (_) => _send(),
-                  decoration: const InputDecoration(labelText: 'Send UART text'),
-                ),
-              ),
-              const SizedBox(width: 8),
-              FilledButton(
-                onPressed: _sending ? null : _send,
-                child: const Text('Send'),
-              ),
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    const consoleBackground = Color(0xff10111e);
+    const consoleText = Color(0xfff4edff);
+    return Scaffold(
+      extendBodyBehindAppBar: true,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 0,
+        title: Text('${widget.name} UART'),
+      ),
+      body: Container(
+        decoration: BoxDecoration(
+          color: colors.surface,
+          gradient: RadialGradient(
+            center: const Alignment(-.45, -1.1),
+            radius: 1.05,
+            colors: [
+              colors.primary.withValues(alpha: isDark ? .30 : .15),
+              colors.surface,
             ],
           ),
-        ],
+        ),
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, kToolbarHeight + 20, 16, 20),
+            child: Column(
+              children: [
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'Connected to Battery Mobile ESP. No Ulink commands are sent automatically.',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ),
+                if (widget.connection.diagnostics.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: SelectableText(
+                      'Diagnostics: ${widget.connection.diagnostics}',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                Expanded(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: consoleBackground,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: colors.outlineVariant.withValues(alpha: .72),
+                      ),
+                    ),
+                    child: ListView.builder(
+                      padding: const EdgeInsets.all(14),
+                      itemCount: _messages.length,
+                      itemBuilder: (_, index) => SelectableText(
+                        _messages[index],
+                        style: const TextStyle(
+                          color: consoleText,
+                          fontFamily: 'monospace',
+                          fontSize: 13,
+                          height: 1.45,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: colors.surfaceContainerHigh.withValues(
+                      alpha: isDark ? .82 : .94,
+                    ),
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(
+                      color: colors.outlineVariant.withValues(alpha: .72),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _input,
+                          enabled: !_sending,
+                          onSubmitted: (_) => _send(),
+                          decoration: InputDecoration(
+                            labelText: 'Send UART text',
+                            isDense: true,
+                            filled: true,
+                            fillColor: colors.surface.withValues(alpha: .42),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              borderSide: BorderSide.none,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      OutlinedButton.icon(
+                        onPressed: _sending ? null : _send,
+                        icon: const Icon(Icons.send_outlined, size: 18),
+                        label: const Text('Send'),
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(0, 48),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
