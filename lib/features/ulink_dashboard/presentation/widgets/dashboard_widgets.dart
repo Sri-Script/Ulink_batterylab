@@ -9,11 +9,13 @@ class AppCard extends StatelessWidget {
     required this.child,
     this.accent = false,
     this.padding,
+    this.solid = false,
   });
 
   final Widget child;
   final bool accent;
   final EdgeInsetsGeometry? padding;
+  final bool solid;
 
   @override
   Widget build(BuildContext context) {
@@ -24,8 +26,12 @@ class AppCard extends StatelessWidget {
     return Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(AppTokens.r16),
+        color: solid
+            ? theme.colorScheme.surfaceContainerHigh.withValues(alpha: .94)
+            : theme.colorScheme.surfaceContainerHigh.withValues(
+                alpha: theme.brightness == Brightness.dark ? .84 : .95,
+              ),
+        borderRadius: BorderRadius.circular(AppTokens.r20),
         border: Border.all(
           color: accent
               ? theme.colorScheme.primary.withValues(alpha: .55)
@@ -149,8 +155,14 @@ class StatCard extends StatelessWidget {
   final IconData icon;
 
   @override
-  Widget build(BuildContext context) => AppCard(
+  Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(AppTokens.s12),
+    decoration: BoxDecoration(
+      gradient: const LinearGradient(
+        colors: [Color(0xFFCA5B9C), Color(0xFF7650BB)],
+      ),
+      borderRadius: BorderRadius.circular(AppTokens.r20),
+    ),
     child: SizedBox(
       height: 118,
       child: Column(
@@ -160,27 +172,24 @@ class StatCard extends StatelessWidget {
             width: 32,
             height: 32,
             decoration: BoxDecoration(
-              color: Theme.of(
-                context,
-              ).colorScheme.primary.withValues(alpha: .12),
+              color: Colors.white.withValues(alpha: .16),
               shape: BoxShape.circle,
             ),
-            child: Icon(
-              icon,
-              color: Theme.of(context).colorScheme.primary,
-              size: 18,
-            ),
+            child: Icon(icon, color: Colors.white, size: 18),
           ),
           const Spacer(),
-          Text(value, style: Theme.of(context).textTheme.headlineSmall),
+          Text(
+            value,
+            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+              color: Colors.white,
+            ),
+          ),
           const SizedBox(height: 2),
           Text(
             label,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: AppTokens.labelStyle.copyWith(
-              color: Theme.of(context).extension<UlinkThemeTokens>()!.textMuted,
-            ),
+            style: AppTokens.labelStyle.copyWith(color: Colors.white70),
           ),
         ],
       ),
@@ -218,13 +227,13 @@ class PickerField extends StatelessWidget {
             horizontal: AppTokens.s12,
             vertical: AppTokens.s8,
           ),
-          decoration: BoxDecoration(
-            color: enabled
-                ? Theme.of(
-                    context,
-                  ).extension<UlinkThemeTokens>()!.surfaceElevated
+            decoration: BoxDecoration(
+              color: enabled
+                ? Theme.of(context).colorScheme.surfaceContainerHigh.withValues(
+                    alpha: .9,
+                  )
                 : Theme.of(context).colorScheme.surface.withValues(alpha: .6),
-            borderRadius: BorderRadius.circular(AppTokens.r12),
+            borderRadius: BorderRadius.circular(AppTokens.r16),
             border: Border.all(
               color: Theme.of(
                 context,
@@ -438,9 +447,7 @@ class SelectableOptionCard extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(AppTokens.r12),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeOut,
+          child: Container(
             constraints: const BoxConstraints(minHeight: 88),
             padding: const EdgeInsets.all(AppTokens.s12),
             decoration: BoxDecoration(
@@ -449,7 +456,7 @@ class SelectableOptionCard extends StatelessWidget {
                   : Theme.of(
                       context,
                     ).extension<UlinkThemeTokens>()!.surfaceElevated,
-              borderRadius: BorderRadius.circular(AppTokens.r12),
+              borderRadius: BorderRadius.circular(AppTokens.r16),
               border: Border.all(
                 color: selected
                     ? Theme.of(context).colorScheme.primary
@@ -508,7 +515,7 @@ class PrimaryActionButton extends StatelessWidget {
                     tokens.primaryGradientEnd,
                   ],
                 ),
-          borderRadius: BorderRadius.circular(AppTokens.r12),
+          borderRadius: BorderRadius.circular(AppTokens.r20),
         ),
         child: FilledButton.icon(
           style: FilledButton.styleFrom(
