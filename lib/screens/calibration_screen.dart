@@ -48,6 +48,9 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        backgroundColor: Theme.of(dialogContext).colorScheme.surfaceContainerHigh,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
         title: const Text('Send DID to U-Link?'),
         content: Text(
           'DID: $did\n\nThis will be sent to the connected U-Link: '
@@ -192,6 +195,12 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
               ? connection.hasLiveTemperatureReading
               : connection.hasLiveVoltageReading;
           return AlertDialog(
+            backgroundColor:
+                Theme.of(dialogContext).colorScheme.surfaceContainerHigh,
+            surfaceTintColor: Colors.transparent,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(28),
+            ),
             title: Text(
               'True ${temperature ? 'temperature' : 'voltage'} reference',
             ),
@@ -206,8 +215,14 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
                     decimal: true,
                     signed: true,
                   ),
-                  decoration: const InputDecoration(
-                    border: OutlineInputBorder(),
+                  decoration: InputDecoration(
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    filled: true,
+                    fillColor: Theme.of(
+                      dialogContext,
+                    ).colorScheme.surface.withValues(alpha: .42),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -264,6 +279,9 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
     final result = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        backgroundColor: Theme.of(dialogContext).colorScheme.surfaceContainerHigh,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
         title: Text(title),
         content: TextField(
           controller: controller,
@@ -274,7 +292,11 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
           ),
           decoration: InputDecoration(
             hintText: hint,
-            border: const OutlineInputBorder(),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(20)),
+            filled: true,
+            fillColor: Theme.of(
+              dialogContext,
+            ).colorScheme.surface.withValues(alpha: .42),
           ),
         ),
         actions: [
@@ -327,6 +349,12 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
             final trimmed = field.text.trim();
             final valid = trimmed.isNotEmpty && trimmed.length <= 20;
             return AlertDialog(
+              backgroundColor:
+                  Theme.of(dialogContext).colorScheme.surfaceContainerHigh,
+              surfaceTintColor: Colors.transparent,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(28),
+              ),
               title: const Text('Rename device'),
               content: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -346,6 +374,13 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
                     decoration: InputDecoration(
                       labelText: 'Device name',
                       errorText: error,
+                      filled: true,
+                      fillColor: Theme.of(
+                        dialogContext,
+                      ).colorScheme.surface.withValues(alpha: .42),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(20),
+                      ),
                     ),
                   ),
                   if (!connected)
@@ -393,6 +428,12 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
           final suffix = field.text;
           final valid = RegExp(r'^\d{1,3}$').hasMatch(suffix);
           return AlertDialog(
+            backgroundColor:
+                Theme.of(dialogContext).colorScheme.surfaceContainerHigh,
+            surfaceTintColor: Colors.transparent,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(28),
+            ),
             title: const Text('Serial number'),
             content: TextField(
               controller: field,
@@ -406,7 +447,13 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
               ),
               decoration: InputDecoration(
                 prefixText: 'BATTERY-',
-                border: const OutlineInputBorder(),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                filled: true,
+                fillColor: Theme.of(
+                  dialogContext,
+                ).colorScheme.surface.withValues(alpha: .42),
                 helperText:
                     'Enter 1 to 3 digits. Example: 7 becomes BATTERY-007.',
                 errorText: error,
@@ -476,6 +523,9 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
     final choice = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        backgroundColor: Theme.of(dialogContext).colorScheme.surfaceContainerHigh,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
         title: const Text('Node role'),
         content: Text(current),
         actions: [
@@ -500,8 +550,17 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
   void _message(String message, {bool error = false}) =>
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(message.trim()),
-          backgroundColor: error ? Theme.of(context).colorScheme.error : null,
+          content: Text(
+            message.trim(),
+            style: TextStyle(
+              color: error
+                  ? Theme.of(context).colorScheme.onError
+                  : Theme.of(context).colorScheme.onSurface,
+            ),
+          ),
+          backgroundColor: error
+              ? Theme.of(context).colorScheme.error
+              : Theme.of(context).colorScheme.surfaceContainerHigh,
         ),
       );
   String _clean(Object error) =>
@@ -551,6 +610,9 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => AlertDialog(
+        backgroundColor: Theme.of(dialogContext).colorScheme.surfaceContainerHigh,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
         icon: Icon(
           failed ? Icons.error : Icons.check_circle,
           color: failed
@@ -585,6 +647,9 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => AlertDialog(
+        backgroundColor: Theme.of(dialogContext).colorScheme.surfaceContainerHigh,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
         icon: Icon(
           Icons.error,
           color: Theme.of(dialogContext).colorScheme.error,
@@ -651,10 +716,17 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
     }
     final connected =
         controller.connectionState == device.ConnectionState.connected;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     return DefaultTabController(
       length: 2,
       child: Scaffold(
+        extendBodyBehindAppBar: true,
         appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          surfaceTintColor: Colors.transparent,
+          scrolledUnderElevation: 0,
           title: Text(controller.deviceName(descriptor)),
           actions: [
             Center(
@@ -682,15 +754,51 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
               icon: const Icon(Icons.link_off),
             ),
           ],
-          bottom: const TabBar(
-            tabs: [
-              Tab(icon: Icon(Icons.monitor_heart), text: 'Live'),
-              Tab(icon: Icon(Icons.tune), text: 'Calibration'),
-            ],
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(54),
+            child: Container(
+              margin: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+              decoration: BoxDecoration(
+                color: colors.surfaceContainerHigh.withValues(
+                  alpha: isDark ? .78 : .92,
+                ),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: colors.outlineVariant.withValues(alpha: .72),
+                ),
+              ),
+              child: TabBar(
+                indicatorSize: TabBarIndicatorSize.tab,
+                indicator: BoxDecoration(
+                  color: colors.primaryContainer,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                tabs: const [
+                  Tab(icon: Icon(Icons.monitor_heart), text: 'Live'),
+                  Tab(icon: Icon(Icons.tune), text: 'Calibration'),
+                ],
+              ),
+            ),
           ),
         ),
-        body: TabBarView(
-          children: [_live(controller), _actions(connected, controller)],
+        body: Container(
+          decoration: BoxDecoration(
+            color: colors.surface,
+            gradient: RadialGradient(
+              center: const Alignment(-.48, -1.08),
+              radius: 1.08,
+              colors: [
+                colors.primary.withValues(alpha: isDark ? .30 : .15),
+                colors.surface,
+              ],
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.only(top: kToolbarHeight + 54),
+            child: TabBarView(
+              children: [_live(controller), _actions(connected, controller)],
+            ),
+          ),
         ),
       ),
     );
@@ -714,12 +822,12 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Text('Connected device', style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 8),
-        Text(
-          'Master: ${controller.masterSerial} - ${controller.reportingSlaveCount} slave(s) reporting',
+        _CalibrationHero(
+          masterSerial: controller.masterSerial,
+          reportingSlaveCount: controller.reportingSlaveCount,
+          state: controller.connectionState,
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 12),
         _CalibrationBlock(
           status: status,
           liveReading: directReading,
@@ -733,7 +841,7 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
         ),
         const SizedBox(height: 12),
         if (controller.liveDevices.isEmpty)
-          const Card(
+          const _CalibrationGlassCard(
             child: Padding(
               padding: EdgeInsets.all(16),
               child: Text('Waiting for live data…'),
@@ -793,13 +901,12 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
         _didCard(connected, controller),
         const SizedBox(height: 8),
         ...actions.map(
-          (action) => Card(
-            child: ListTile(
-              leading: Icon(action.icon),
-              title: Text(action.title),
-              trailing: _busy.isNotEmpty
-                  ? const CircularProgressIndicator()
-                  : const Icon(Icons.chevron_right),
+          (action) => Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: _CalibrationActionTile(
+              icon: action.icon,
+              title: action.title,
+              busy: _busy.isNotEmpty,
               onTap: connected && _busy.isEmpty && !_referenceDialogOpen
                   ? action.run
                   : null,
@@ -812,7 +919,7 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
 
   Widget _didCard(bool connected, ConnectionController controller) {
     final deviceId = controller.descriptor?.deviceId ?? 'Unknown device';
-    return Card(
+    return _CalibrationGlassCard(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -823,7 +930,7 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 8),
-            Text(_generatedDid ?? 'No DID generated.'),
+            _CalibrationDotValue(_generatedDid ?? 'No DID generated.'),
             const SizedBox(height: 12),
             Wrap(
               spacing: 8,
@@ -854,6 +961,149 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
   }
 }
 
+class _CalibrationGlassCard extends StatelessWidget {
+  const _CalibrationGlassCard({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Container(
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerHigh.withValues(
+          alpha: theme.brightness == Brightness.dark ? .82 : .94,
+        ),
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(color: colors.outlineVariant.withValues(alpha: .72)),
+      ),
+      child: child,
+    );
+  }
+}
+
+class _CalibrationHero extends StatelessWidget {
+  const _CalibrationHero({
+    required this.masterSerial,
+    required this.reportingSlaveCount,
+    required this.state,
+  });
+
+  final String? masterSerial;
+  final int reportingSlaveCount;
+  final device.ConnectionState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return _CalibrationGlassCard(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: colors.primaryContainer,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(Icons.monitor_heart, color: colors.onPrimaryContainer),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Connected device',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Master: $masterSerial - $reportingSlaveCount slave(s) reporting',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            ConnectionStatusPill(state: state),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CalibrationDotValue extends StatelessWidget {
+  const _CalibrationDotValue(this.value);
+
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: value,
+    child: ExcludeSemantics(
+      child: Text(
+        value,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+          fontFamily: 'monospace',
+          fontWeight: FontWeight.w800,
+          letterSpacing: .8,
+        ),
+      ),
+    ),
+  );
+}
+
+class _CalibrationActionTile extends StatelessWidget {
+  const _CalibrationActionTile({
+    required this.icon,
+    required this.title,
+    required this.busy,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final bool busy;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(colors: [colors.primary, colors.tertiary]),
+        borderRadius: BorderRadius.circular(22),
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: ListTile(
+          leading: Icon(icon, color: colors.onPrimary),
+          title: Text(title, style: TextStyle(color: colors.onPrimary)),
+          trailing: busy
+              ? SizedBox(
+                  width: 24,
+                  height: 24,
+                  child: CircularProgressIndicator(
+                    color: colors.onPrimary,
+                    strokeWidth: 2,
+                  ),
+                )
+              : Icon(Icons.chevron_right, color: colors.onPrimary),
+          onTap: onTap,
+        ),
+      ),
+    );
+  }
+}
+
 class _CalibrationBlock extends StatelessWidget {
   const _CalibrationBlock({
     required this.status,
@@ -875,7 +1125,7 @@ class _CalibrationBlock extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => Card(
+  Widget build(BuildContext context) => _CalibrationGlassCard(
     child: Padding(
       padding: const EdgeInsets.all(16),
       child: status == null
@@ -957,10 +1207,19 @@ class _Field extends StatelessWidget {
             style: const TextStyle(fontWeight: FontWeight.w600),
           ),
         ),
-        Expanded(child: Text(value?.toString() ?? placeholder)),
+        Expanded(
+          child: _isProminent
+              ? _CalibrationDotValue(value?.toString() ?? placeholder)
+              : Text(value?.toString() ?? placeholder),
+        ),
       ],
     ),
   );
+
+  bool get _isProminent =>
+      label == 'Serial Number' ||
+      label == 'Calibrated Temp' ||
+      label == 'Calibrated Voltage';
 }
 
 class _LiveDeviceCard extends StatefulWidget {
@@ -1007,7 +1266,17 @@ class _LiveDeviceCardState extends State<_LiveDeviceCard> {
   @override
   Widget build(BuildContext context) {
     final reading = widget.reading;
-    return Card(
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: Theme.of(context).colorScheme.outlineVariant.withValues(
+            alpha: .72,
+          ),
+        ),
+      ),
       child: ListTile(
         leading: AnimatedContainer(
           duration: const Duration(milliseconds: 100),
