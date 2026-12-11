@@ -304,6 +304,9 @@ class _ScannerScreenState extends State<ScannerScreen>
   Future<void> _showConnectedDialog(String deviceId) => showDialog<void>(
     context: context,
     builder: (context) => AlertDialog(
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerHigh,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
       icon: Icon(
         Icons.check_circle,
         color: Theme.of(context).colorScheme.primary,
@@ -428,8 +431,35 @@ class _ScannerScreenState extends State<ScannerScreen>
   Widget build(BuildContext context) {
     final controller = context.watch<ConnectionController>();
     final theme = Theme.of(context);
-    return Scaffold(
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    return Theme(
+      data: theme.copyWith(
+        cardTheme: theme.cardTheme.copyWith(
+          color: scheme.surfaceContainerHigh.withValues(
+            alpha: isDark ? .82 : .95,
+          ),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+        ),
+        outlinedButtonTheme: OutlinedButtonThemeData(
+          style: OutlinedButton.styleFrom(
+            backgroundColor: scheme.surfaceContainerHigh.withValues(
+              alpha: isDark ? .78 : .92,
+            ),
+            minimumSize: const Size(0, 48),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(22),
+            ),
+            side: BorderSide(color: scheme.outlineVariant.withValues(alpha: .8)),
+          ),
+        ),
+      ),
+      child: Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 0,
         title: const Text('Connect Ulink Gateway'),
         actions: [
           IconButton(
@@ -441,10 +471,22 @@ class _ScannerScreenState extends State<ScannerScreen>
           ),
         ],
       ),
-      body: SafeArea(
-        top: false,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+      body: Container(
+        decoration: BoxDecoration(
+          color: scheme.surface,
+          gradient: RadialGradient(
+            center: const Alignment(-.48, -1.08),
+            radius: 1.08,
+            colors: [
+              scheme.primary.withValues(alpha: isDark ? .30 : .15),
+              scheme.surface,
+            ],
+          ),
+        ),
+        child: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, kToolbarHeight + 22, 16, 28),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -460,13 +502,9 @@ class _ScannerScreenState extends State<ScannerScreen>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 240),
-                      child: ScannerStatusChip(
-                        key: ValueKey(_scannerStatus),
-                        status: _scannerStatus,
-                        message: _scanStatus,
-                      ),
+                    ScannerStatusChip(
+                      status: _scannerStatus,
+                      message: _scanStatus,
                     ),
                     const SizedBox(height: 12),
                     _ScannerPreview(
@@ -596,6 +634,8 @@ class _ScannerScreenState extends State<ScannerScreen>
             ],
           ),
         ),
+          ),
+        ),
       ),
     );
   }
@@ -651,7 +691,7 @@ class _ScannerPreview extends StatelessWidget {
                     ),
                     ScannerOverlay(
                       size: constraints.maxWidth * .78,
-                      scanning: scannerActive,
+                      scanning: false,
                     ),
                   ],
                 ),
@@ -747,18 +787,25 @@ class _WifiDiscoverySheetState extends State<_WifiDiscoverySheet> {
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<ConnectionController>();
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          20,
-          20,
-          20,
-          MediaQuery.viewInsetsOf(context).bottom + 20,
+      child: Container(
+        decoration: BoxDecoration(
+          color: colors.surfaceContainerHigh,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         ),
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            20,
+            20,
+            20,
+            MediaQuery.viewInsetsOf(context).bottom + 20,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
               Text(
                 'Ulink gateways on Wi-Fi',
                 style: Theme.of(context).textTheme.headlineSmall,
@@ -825,9 +872,15 @@ class _WifiDiscoverySheetState extends State<_WifiDiscoverySheet> {
               TextField(
                 controller: _deviceId,
                 textCapitalization: TextCapitalization.characters,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Gateway ID',
                   hintText: 'ULINK-GW-TEST01',
+                  filled: true,
+                  fillColor: colors.surface.withValues(alpha: .5),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(18),
+                    borderSide: BorderSide.none,
+                  ),
                 ),
               ),
               const SizedBox(height: 10),
@@ -837,9 +890,15 @@ class _WifiDiscoverySheetState extends State<_WifiDiscoverySheet> {
                     child: TextField(
                       controller: _ip,
                       keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         labelText: 'IP address',
                         hintText: '192.168.1.42',
+                        filled: true,
+                        fillColor: colors.surface.withValues(alpha: .5),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(18),
+                          borderSide: BorderSide.none,
+                        ),
                       ),
                     ),
                   ),
@@ -849,7 +908,15 @@ class _WifiDiscoverySheetState extends State<_WifiDiscoverySheet> {
                     child: TextField(
                       controller: _port,
                       keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(labelText: 'Port'),
+                      decoration: InputDecoration(
+                        labelText: 'Port',
+                        filled: true,
+                        fillColor: colors.surface.withValues(alpha: .5),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(18),
+                          borderSide: BorderSide.none,
+                        ),
+                      ),
                     ),
                   ),
                 ],
@@ -859,7 +926,8 @@ class _WifiDiscoverySheetState extends State<_WifiDiscoverySheet> {
                 onPressed: _manualConnect,
                 child: const Text('Connect manually'),
               ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
