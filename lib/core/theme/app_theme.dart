@@ -66,33 +66,33 @@ class UlinkThemeTokens extends ThemeExtension<UlinkThemeTokens> {
 abstract final class UlinkAppTheme {
   static ThemeData forBrightness(Brightness brightness) {
     final dark = brightness == Brightness.dark;
-    final background = dark ? const Color(0xFF0B1218) : const Color(0xFFF4F7FA);
-    final surface = dark ? const Color(0xFF121C26) : const Color(0xFFFFFFFF);
-    final elevated = dark ? const Color(0xFF17232F) : const Color(0xFFFFFFFF);
-    final border = dark ? const Color(0xFF1F3340) : const Color(0xFFE1E8EF);
-    final primary = dark ? const Color(0xFF2DD4BF) : const Color(0xFF0FA394);
-    final text = dark ? const Color(0xFFE6EDF3) : const Color(0xFF0F1B26);
-    final muted = dark ? const Color(0xFF8CA0B3) : const Color(0xFF5B6F80);
-    final danger = dark ? const Color(0xFFF87171) : const Color(0xFFDC2626);
+    final background = dark ? const Color(0xFF080815) : const Color(0xFFF4F0FA);
+    final surface = dark ? const Color(0xFF14112A) : const Color(0xFFFFFFFF);
+    final elevated = dark ? const Color(0xFF1D1838) : const Color(0xFFFFFFFF);
+    final border = dark ? const Color(0xFF2E2756) : const Color(0xFFE2D9F0);
+    final primary = dark ? const Color(0xFFD88CE6) : const Color(0xFF8A3FA8);
+    final text = dark ? const Color(0xFFF3EEFA) : const Color(0xFF1B1530);
+    final muted = dark ? const Color(0xFFA89FC4) : const Color(0xFF5E5578);
+    final danger = dark ? const Color(0xFFFF7A93) : const Color(0xFFDC2626);
     final tokens = UlinkThemeTokens(
       surfaceElevated: elevated,
       textMuted: muted,
       success: dark ? const Color(0xFF34D399) : const Color(0xFF059669),
       warning: dark ? const Color(0xFFF59E0B) : const Color(0xFFB45309),
       glow: dark ? primary.withValues(alpha: .15) : Colors.transparent,
-      cardShadow: dark ? Colors.transparent : const Color(0x0D0F1B26),
-      primaryGradientStart: const Color(0xFF12B3A2),
-      primaryGradientEnd: const Color(0xFF0B8A7D),
-      onPrimaryAction: dark ? const Color(0xFF0B1218) : Colors.white,
+      cardShadow: dark ? Colors.transparent : const Color(0x1A6E46A0),
+      primaryGradientStart: const Color(0xFFB14FC4),
+      primaryGradientEnd: const Color(0xFF7A35A8),
+      onPrimaryAction: Colors.white,
     );
     final scheme = ColorScheme.fromSeed(
       seedColor: primary,
       brightness: brightness,
     ).copyWith(
       primary: primary,
-      onPrimary: dark ? const Color(0xFF0B1218) : Colors.white,
+      onPrimary: dark ? const Color(0xFF080815) : Colors.white,
       secondary: primary,
-      onSecondary: dark ? const Color(0xFF0B1218) : Colors.white,
+      onSecondary: dark ? const Color(0xFF080815) : Colors.white,
       error: danger,
       onError: Colors.white,
       surface: surface,
