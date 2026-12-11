@@ -1075,55 +1075,379 @@ class _ApiCompanyUlinksScreenState extends State<ApiCompanyUlinksScreen> {
   );
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(widget.company.cName)),
+    appBar: AppBar(
+      backgroundColor: Colors.transparent,
+      surfaceTintColor: Colors.transparent,
+      scrolledUnderElevation: 0,
+      flexibleSpace: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: RadialGradient(
+            center: const Alignment(-.48, -1.08),
+            radius: 1.7,
+            colors: [
+              const Color(0xFFFF7BAA).withValues(alpha: .2),
+              const Color(0xFF8955D9).withValues(alpha: .14),
+              Colors.transparent,
+            ],
+            stops: const [0, .55, 1],
+          ),
+        ),
+      ),
+      title: Text(widget.company.cName),
+    ),
     body: FutureBuilder<List<ApiUlink>>(
       future: _ulinks,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
-          return const Center(child: CircularProgressIndicator());
+          return _CompanyUlinksFrame(
+            company: widget.company,
+            child: const Center(
+              child: _CompanyGlassCard(
+                child: Padding(
+                  padding: EdgeInsets.all(24),
+                  child: CircularProgressIndicator(),
+                ),
+              ),
+            ),
+          );
         }
         if (snapshot.hasError) {
-          return _Retry(
-            error: _friendly(snapshot.error),
-            onRetry: () => setState(() => _ulinks = _load()),
+          return _CompanyUlinksFrame(
+            company: widget.company,
+            child: Center(
+              child: _CompanyGlassCard(
+                child: _CompanyUlinksRetry(
+                  error: _friendly(snapshot.error),
+                  onRetry: () => setState(() => _ulinks = _load()),
+                ),
+              ),
+            ),
           );
         }
         final ulinks = snapshot.data ?? const <ApiUlink>[];
         if (ulinks.isEmpty) {
-          return const _Empty('No U-Links are assigned to this company.');
+          return _CompanyUlinksFrame(
+            company: widget.company,
+            child: const Center(
+              child: _CompanyGlassCard(
+                child: _CompanyUlinksEmpty(
+                  'No U-Links are assigned to this company.',
+                ),
+              ),
+            ),
+          );
         }
-        return RefreshIndicator(
-          onRefresh: () async => setState(() => _ulinks = _load()),
-          child: ListView(
-            padding: const EdgeInsets.all(16),
-            children: ulinks
-                .map(
-                  (ulink) => Card(
-                    child: _UlinkTile(
-                      ulink: ulink,
-                      onTap: () async {
-                        final changed = await Navigator.of(context).push<bool>(
-                          MaterialPageRoute<bool>(
-                            builder: (_) => ApiDevicesScreen(
-                              company: widget.company,
-                              ulink: ulink,
-                              session: widget.session,
-                              repository: widget.repository,
-                              loginPreferences: widget.loginPreferences,
-                            ),
-                          ),
-                        );
-                        if (changed == true && mounted) {
-                          setState(() => _ulinks = _load());
-                        }
-                      },
-                    ),
-                  ),
-                )
-                .toList(),
+        return _CompanyUlinksFrame(
+          company: widget.company,
+          count: ulinks.length,
+          child: RefreshIndicator(
+            onRefresh: () async => setState(() => _ulinks = _load()),
+            child: ListView.separated(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+              itemCount: ulinks.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 8),
+              itemBuilder: (context, index) {
+                final ulink = ulinks[index];
+                return _CompanyUlinkInventoryRow(
+                  ulink: ulink,
+                  onTap: () async {
+                    final changed = await Navigator.of(context).push<bool>(
+                      MaterialPageRoute<bool>(
+                        builder: (_) => ApiDevicesScreen(
+                          company: widget.company,
+                          ulink: ulink,
+                          session: widget.session,
+                          repository: widget.repository,
+                          loginPreferences: widget.loginPreferences,
+                        ),
+                      ),
+                    );
+                    if (changed == true && mounted) {
+                      setState(() => _ulinks = _load());
+                    }
+                  },
+                );
+              },
+            ),
           ),
         );
       },
+    ),
+  );
+}
+
+class _CompanyUlinksFrame extends StatelessWidget {
+  const _CompanyUlinksFrame({
+    required this.company,
+    required this.child,
+    this.count,
+  });
+
+  final ApiCompany company;
+  final Widget child;
+  final int? count;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+        child: _CompanyGlassCard(
+          child: Semantics(
+            label: count == null
+                ? 'Company U-Link inventory for ${company.cName}'
+                : 'Company U-Link inventory for ${company.cName}, $count U-Links',
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFFFF7BAA), Color(0xFF8955D9)],
+                    ),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: const Icon(Icons.business_outlined, color: Colors.white),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        company.cName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        count == null
+                            ? 'U-Link inventory'
+                            : '$count U-Links assigned',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.hub_outlined),
+              ],
+            ),
+          ),
+        ),
+      ),
+      Expanded(child: child),
+    ],
+  );
+}
+
+class _CompanyGlassCard extends StatelessWidget {
+  const _CompanyGlassCard({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    decoration: BoxDecoration(
+      color: Theme.of(
+        context,
+      ).colorScheme.surfaceContainerHigh.withValues(alpha: .92),
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+    ),
+    child: child,
+  );
+}
+
+class _CompanyUlinkInventoryRow extends StatelessWidget {
+  const _CompanyUlinkInventoryRow({required this.ulink, required this.onTap});
+
+  final ApiUlink ulink;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label:
+        'Assigned U-Link ${ulink.uCode}, ${_activeLabel(ulink.uia)}, flashed ${_yesNo(ulink.uif)}',
+    button: true,
+    child: Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: Container(
+          decoration: BoxDecoration(
+            color: Theme.of(
+              context,
+            ).colorScheme.surfaceContainerHigh.withValues(alpha: .94),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: Theme.of(context).colorScheme.outlineVariant,
+            ),
+          ),
+          child: ListTile(
+            contentPadding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+            leading: SizedBox(
+              width: 88,
+              child: Container(
+                alignment: Alignment.center,
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                decoration: BoxDecoration(
+                  color: Theme.of(
+                    context,
+                  ).colorScheme.primary.withValues(alpha: .1),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: Theme.of(context).colorScheme.primary.withValues(
+                      alpha: .28,
+                    ),
+                  ),
+                ),
+                child: Text(
+                  ulink.uCode,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    fontFamily: 'monospace',
+                    letterSpacing: 1.3,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+            title: const Text('U-Link'),
+            subtitle: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    const _CompanyInventoryChip(
+                      label: 'Assigned',
+                      icon: Icons.link_outlined,
+                    ),
+                    _CompanyInventoryChip(
+                      label: _activeLabel(ulink.uia),
+                      icon: ulink.uia == true
+                          ? Icons.check_circle_outline
+                          : Icons.pause_circle_outline,
+                      color: ulink.uia == true
+                          ? const Color(0xFF2E9E6F)
+                          : Theme.of(context).colorScheme.tertiary,
+                    ),
+                    _CompanyInventoryChip(
+                      label: ulink.uif == true ? 'Flashed' : 'Not flashed',
+                      icon: ulink.uif == true
+                          ? Icons.bolt_outlined
+                          : Icons.pending_outlined,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  [
+                    'Integration mode: ${ulink.udimC ?? ulink.udimI ?? 'Unknown'}',
+                    'Active: ${_yesNo(ulink.uia)}',
+                    'Flashed: ${_yesNo(ulink.uif)}',
+                    if (ulink.umd != null) 'Maximum devices: ${ulink.umd}',
+                    if (ulink.dCount != null) 'Devices: ${ulink.dCount}',
+                  ].join('\n'),
+                ),
+              ],
+            ),
+            trailing: const Icon(Icons.chevron_right),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _CompanyInventoryChip extends StatelessWidget {
+  const _CompanyInventoryChip({
+    required this.label,
+    required this.icon,
+    this.color,
+  });
+
+  final String label;
+  final IconData icon;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final resolved = color ?? Theme.of(context).colorScheme.primary;
+    return Semantics(
+      label: label,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 28),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: BoxDecoration(
+          color: resolved.withValues(alpha: .12),
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: resolved.withValues(alpha: .4)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 14, color: resolved),
+            const SizedBox(width: 4),
+            Text(label, style: Theme.of(context).textTheme.labelSmall),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CompanyUlinksEmpty extends StatelessWidget {
+  const _CompanyUlinksEmpty(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(24),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Icon(Icons.hub_outlined, size: 36),
+        const SizedBox(height: 12),
+        Text(text, textAlign: TextAlign.center),
+      ],
+    ),
+  );
+}
+
+class _CompanyUlinksRetry extends StatelessWidget {
+  const _CompanyUlinksRetry({required this.error, required this.onRetry});
+
+  final String error;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(24),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          Icons.cloud_off_outlined,
+          size: 36,
+          color: Theme.of(context).colorScheme.error,
+        ),
+        const SizedBox(height: 12),
+        Text(error, textAlign: TextAlign.center),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          onPressed: onRetry,
+          icon: const Icon(Icons.refresh_outlined),
+          label: const Text('Retry'),
+        ),
+      ],
     ),
   );
 }
@@ -1332,66 +1656,422 @@ class _ApiDevicesScreenState extends State<ApiDevicesScreen> {
   */
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(widget.ulink.uCode)),
+    appBar: AppBar(
+      title: Text(widget.ulink.uCode),
+      flexibleSpace: IgnorePointer(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                const Color(0xFFFF6FA6).withValues(alpha: .34),
+                const Color(0xFF8C5CE8).withValues(alpha: .22),
+                Colors.transparent,
+              ],
+              stops: const [0, .64, 1],
+            ),
+          ),
+        ),
+      ),
+    ),
     body: FutureBuilder<List<ApiDevice>>(
       future: _devices,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
-          return const Center(child: CircularProgressIndicator());
+          return _DevicesScreenFrame(
+            company: widget.company,
+            ulink: widget.ulink,
+            child: const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16),
+              child: Center(
+                child: _DeviceStaticSurface(
+                  child: Padding(
+                    padding: EdgeInsets.all(24),
+                    child: CircularProgressIndicator(),
+                  ),
+                ),
+              ),
+            ),
+          );
         }
         if (snapshot.hasError) {
-          return _Retry(
-            error: _friendly(snapshot.error),
-            onRetry: () => setState(() => _devices = _load()),
+          return _DevicesScreenFrame(
+            company: widget.company,
+            ulink: widget.ulink,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Center(
+                child: _DeviceRetrySurface(
+                  error: _friendly(snapshot.error),
+                  onRetry: () => setState(() => _devices = _load()),
+                ),
+              ),
+            ),
           );
         }
         final devices = snapshot.data ?? const <ApiDevice>[];
-        return RefreshIndicator(
-          onRefresh: () async => setState(() => _devices = _load()),
-          child: ListView.separated(
-            padding: const EdgeInsets.all(16),
-            itemCount: devices.length + 1,
-            separatorBuilder: (_, _) => const SizedBox(height: 8),
-            itemBuilder: (_, index) {
-              if (index == 0) {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (widget.ulink.uif == true)
-                      UlinkUnflashAction(
-                        company: widget.company,
-                        ulink: widget.ulink,
-                        session: widget.session,
-                        repository: widget.repository,
-                        loginPreferences: widget.loginPreferences,
-                        filled: true,
-                        onCompleted: (_) => Navigator.of(context).pop(true),
-                      ),
-                    if (devices.isEmpty) ...[
-                      const SizedBox(height: 16),
-                      const _Empty('No devices are assigned to this U-Link.'),
+        return _DevicesScreenFrame(
+          company: widget.company,
+          ulink: widget.ulink,
+          deviceCount: devices.length,
+          child: RefreshIndicator(
+            onRefresh: () async => setState(() => _devices = _load()),
+            child: ListView.separated(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+              itemCount: devices.length + 1,
+              separatorBuilder: (_, _) => const SizedBox(height: 8),
+              itemBuilder: (_, index) {
+                if (index == 0) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (widget.ulink.uif == true)
+                        _DeviceDestructiveSection(
+                          child: UlinkUnflashAction(
+                            company: widget.company,
+                            ulink: widget.ulink,
+                            session: widget.session,
+                            repository: widget.repository,
+                            loginPreferences: widget.loginPreferences,
+                            filled: true,
+                            onCompleted: (_) => Navigator.of(context).pop(true),
+                          ),
+                        ),
+                      if (devices.isEmpty) ...[
+                        const SizedBox(height: 16),
+                        const _DeviceStaticSurface(
+                          child: _DeviceEmptySurface(
+                            'No devices are assigned to this U-Link.',
+                          ),
+                        ),
+                      ],
                     ],
-                  ],
-                );
-              }
-              final device = devices[index - 1];
-              return Card(
-                child: ListTile(
-                  title: Text(device.dCode),
-                  subtitle: Text(
-                    [
-                      if (device.deviceName != null) device.deviceName!,
-                      if (device.deviceType != null) device.deviceType!,
-                      'Flashed: ${_yesNo(device.dif)}',
-                      'Active: ${_yesNo(device.dia)}',
-                    ].join('\n'),
-                  ),
-                ),
-              );
-            },
+                  );
+                }
+                final device = devices[index - 1];
+                return _DeviceInventoryRow(device: device);
+              },
+            ),
           ),
         );
       },
+    ),
+  );
+}
+
+class _DevicesScreenFrame extends StatelessWidget {
+  const _DevicesScreenFrame({
+    required this.company,
+    required this.ulink,
+    required this.child,
+    this.deviceCount,
+  });
+
+  final ApiCompany company;
+  final ApiUlink ulink;
+  final Widget child;
+  final int? deviceCount;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+        child: _DeviceStaticSurface(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFFFF7AA8), Color(0xFF8857DB)],
+                    ),
+                    borderRadius: BorderRadius.circular(15),
+                  ),
+                  child: const Icon(Icons.memory_outlined, color: Colors.white),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Selected U-Link',
+                        style: Theme.of(context).textTheme.labelMedium,
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        ulink.uCode,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          fontFamily: 'monospace',
+                          letterSpacing: 1.2,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        deviceCount == null
+                            ? company.cName
+                            : '${company.cName} • $deviceCount devices',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+                _DeviceStatusChip(
+                  label: ulink.uif == true ? 'Flashed' : 'Not flashed',
+                  icon: ulink.uif == true
+                      ? Icons.bolt_outlined
+                      : Icons.pending_outlined,
+                  color: ulink.uif == true
+                      ? const Color(0xFF2E9E6F)
+                      : Theme.of(context).colorScheme.tertiary,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      Expanded(child: child),
+    ],
+  );
+}
+
+class _DeviceStaticSurface extends StatelessWidget {
+  const _DeviceStaticSurface({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    decoration: BoxDecoration(
+      color: Theme.of(
+        context,
+      ).colorScheme.surfaceContainerHigh.withValues(alpha: .94),
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+    ),
+    child: child,
+  );
+}
+
+class _DeviceDestructiveSection extends StatelessWidget {
+  const _DeviceDestructiveSection({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final error = Theme.of(context).colorScheme.error;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: error.withValues(alpha: .08),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: error.withValues(alpha: .5)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.warning_amber_outlined, color: error),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Destructive action',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Unflash this U-Link only when its device assignment should be cleared.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 12),
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+class _DeviceInventoryRow extends StatelessWidget {
+  const _DeviceInventoryRow({required this.device});
+
+  final ApiDevice device;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    decoration: BoxDecoration(
+      color: Theme.of(
+        context,
+      ).colorScheme.surfaceContainerHigh.withValues(alpha: .94),
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+    ),
+    child: ListTile(
+      contentPadding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+      leading: Container(
+        width: 88,
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.primary.withValues(alpha: .1),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: Theme.of(context).colorScheme.primary.withValues(alpha: .3),
+          ),
+        ),
+        child: Text(
+          device.dCode,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(context).textTheme.labelLarge?.copyWith(
+            fontFamily: 'monospace',
+            letterSpacing: 1.15,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+      title: Text(device.dCode),
+      subtitle: Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (device.deviceName != null) Text(device.deviceName!),
+            if (device.deviceType != null) ...[
+              if (device.deviceName != null) const SizedBox(height: 2),
+              Text(device.deviceType!),
+            ],
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                _DeviceStatusChip(
+                  label: 'Assigned',
+                  icon: Icons.link_outlined,
+                ),
+                _DeviceStatusChip(
+                  label: 'Flashed: ${_yesNo(device.dif)}',
+                  icon: device.dif == true
+                      ? Icons.bolt_outlined
+                      : Icons.pending_outlined,
+                  color: device.dif == true
+                      ? const Color(0xFF2E9E6F)
+                      : Theme.of(context).colorScheme.tertiary,
+                ),
+                _DeviceStatusChip(
+                  label: 'Active: ${_yesNo(device.dia)}',
+                  icon: device.dia == true
+                      ? Icons.check_circle_outline
+                      : Icons.pause_circle_outline,
+                  color: device.dia == true
+                      ? const Color(0xFF2E9E6F)
+                      : Theme.of(context).colorScheme.tertiary,
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _DeviceStatusChip extends StatelessWidget {
+  const _DeviceStatusChip({
+    required this.label,
+    required this.icon,
+    this.color,
+  });
+
+  final String label;
+  final IconData icon;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final resolved = color ?? Theme.of(context).colorScheme.primary;
+    return Container(
+      constraints: const BoxConstraints(minHeight: 28),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: resolved.withValues(alpha: .12),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: resolved.withValues(alpha: .4)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: resolved),
+          const SizedBox(width: 4),
+          Text(label, style: Theme.of(context).textTheme.labelSmall),
+        ],
+      ),
+    );
+  }
+}
+
+class _DeviceEmptySurface extends StatelessWidget {
+  const _DeviceEmptySurface(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(24),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Icon(Icons.devices_other_outlined, size: 36),
+        const SizedBox(height: 12),
+        Text(text, textAlign: TextAlign.center),
+      ],
+    ),
+  );
+}
+
+class _DeviceRetrySurface extends StatelessWidget {
+  const _DeviceRetrySurface({required this.error, required this.onRetry});
+
+  final String error;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => _DeviceStaticSurface(
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.cloud_off_outlined,
+            size: 36,
+            color: Theme.of(context).colorScheme.error,
+          ),
+          const SizedBox(height: 12),
+          Text(error, textAlign: TextAlign.center),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: onRetry,
+            icon: const Icon(Icons.refresh_outlined),
+            label: const Text('Retry'),
+          ),
+        ],
+      ),
     ),
   );
 }
@@ -1407,65 +2087,384 @@ class ApiCompanyAdminDashboardScreen extends StatelessWidget {
   final UlinkApiRepository repository;
   final UlinkLoginPreferences? loginPreferences;
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: const Text('Company Admin dashboard'),
-      actions: [
-        IconButton(
-          onPressed: () async {
-            await repository.logout();
-            if (context.mounted) {
-              Navigator.of(context).pushAndRemoveUntil(
-                MaterialPageRoute<void>(
-                  builder: (_) => const UlinkLoginScreen(),
+  Widget build(BuildContext context) {
+    final activeUlinks = login.ulinks.where((ulink) => ulink.uia == true).length;
+    final flashedUlinks = login.ulinks.where((ulink) => ulink.uif == true).length;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Company Admin dashboard'),
+        flexibleSpace: IgnorePointer(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  const Color(0xFFFF6FA6).withValues(alpha: .34),
+                  const Color(0xFF8C5CE8).withValues(alpha: .22),
+                  Colors.transparent,
+                ],
+                stops: const [0, .64, 1],
+              ),
+            ),
+          ),
+        ),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 4),
+            child: IconButton(
+              style: IconButton.styleFrom(
+                foregroundColor: Theme.of(context).colorScheme.error,
+                backgroundColor: Theme.of(
+                  context,
+                ).colorScheme.error.withValues(alpha: .1),
+                minimumSize: const Size(48, 48),
+              ),
+              onPressed: () async {
+                await repository.logout();
+                if (context.mounted) {
+                  Navigator.of(context).pushAndRemoveUntil(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const UlinkLoginScreen(),
+                    ),
+                    (route) => route.isFirst,
+                  );
+                }
+              },
+              icon: const Icon(Icons.logout_outlined),
+              tooltip: 'Log out',
+            ),
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+        children: [
+          _CompanyAdminSummaryHero(login: login),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: _CompanyAdminMetricTile(
+                  label: 'U-Links',
+                  value: '${login.ulinks.length}',
+                  icon: Icons.hub_outlined,
+                  colors: const [Color(0xFFFF7AA8), Color(0xFFAE5BD9)],
                 ),
-                (route) => route.isFirst,
-              );
-            }
-          },
-          icon: const Icon(Icons.logout),
-          tooltip: 'Log out',
-        ),
-      ],
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _CompanyAdminMetricTile(
+                  label: 'Active',
+                  value: '$activeUlinks',
+                  icon: Icons.check_circle_outline,
+                  colors: const [Color(0xFF4CA978), Color(0xFF398B74)],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _CompanyAdminMetricTile(
+                  label: 'Flashed',
+                  value: '$flashedUlinks',
+                  icon: Icons.bolt_outlined,
+                  colors: const [Color(0xFF8D60E2), Color(0xFF5E5BD0)],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          Text('U-Links', style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 8),
+          if (login.ulinks.isEmpty)
+            const _CompanyAdminStaticSurface(
+              child: _CompanyAdminEmptySurface(
+                'No U-Links were returned for this account.',
+              ),
+            ),
+          ...login.ulinks.map(
+            (ulink) => Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: _CompanyAdminUlinkRow(ulink: ulink),
+            ),
+          ),
+          const SizedBox(height: 8),
+          const _CompanyAdminStaticSurface(
+            child: Padding(
+              padding: EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Portfolio access notes'),
+                  SizedBox(height: 8),
+                  Text(
+                    'Device provisioning is restricted to an authorized CompanyID. The current API Login response does not provide CompanyID, so GetDevices and device provisioning remain disabled.',
+                  ),
+                  SizedBox(height: 8),
+                  Text(
+                    'U-Link reset is disabled until the destructive confirmation and fresh-password flow is completed.',
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CompanyAdminStaticSurface extends StatelessWidget {
+  const _CompanyAdminStaticSurface({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    decoration: BoxDecoration(
+      color: Theme.of(
+        context,
+      ).colorScheme.surfaceContainerHigh.withValues(alpha: .94),
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
     ),
-    body: ListView(
+    child: child,
+  );
+}
+
+class _CompanyAdminSummaryHero extends StatelessWidget {
+  const _CompanyAdminSummaryHero({required this.login});
+
+  final ApiLoginResult login;
+
+  @override
+  Widget build(BuildContext context) => _CompanyAdminStaticSurface(
+    child: Padding(
       padding: const EdgeInsets.all(16),
+      child: Row(
+        children: [
+          Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFFFF7AA8), Color(0xFF8857DB)],
+              ),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: const Icon(Icons.admin_panel_settings_outlined, color: Colors.white),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Company administrator',
+                  style: Theme.of(context).textTheme.labelMedium,
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  login.session.userName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'Portfolio overview',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+            ),
+          ),
+          const Icon(Icons.shield_outlined),
+        ],
+      ),
+    ),
+  );
+}
+
+class _CompanyAdminMetricTile extends StatelessWidget {
+  const _CompanyAdminMetricTile({
+    required this.label,
+    required this.value,
+    required this.icon,
+    required this.colors,
+  });
+
+  final String label;
+  final String value;
+  final IconData icon;
+  final List<Color> colors;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    constraints: const BoxConstraints(minHeight: 96),
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: colors,
+      ),
+      borderRadius: BorderRadius.circular(18),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('U-Links', style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 8),
-        if (login.ulinks.isEmpty)
-          const _Empty('No U-Links were returned for this account.'),
-        ...login.ulinks.map((ulink) => Card(child: _UlinkTile(ulink: ulink))),
-        const SizedBox(height: 16),
-        const Text(
-          'Device provisioning is restricted to an authorized CompanyID. The current API Login response does not provide CompanyID, so GetDevices and device provisioning remain disabled.',
+        Icon(icon, size: 18, color: Colors.white),
+        const Spacer(),
+        Text(
+          value,
+          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+            color: Colors.white,
+            fontWeight: FontWeight.w700,
+          ),
         ),
-        const SizedBox(height: 8),
-        const Text(
-          'U-Link reset is disabled until the destructive confirmation and fresh-password flow is completed.',
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(
+            context,
+          ).textTheme.labelSmall?.copyWith(color: Colors.white),
         ),
       ],
     ),
   );
 }
 
-class _UlinkTile extends StatelessWidget {
-  const _UlinkTile({required this.ulink, this.onTap});
+class _CompanyAdminUlinkRow extends StatelessWidget {
+  const _CompanyAdminUlinkRow({required this.ulink});
+
   final ApiUlink ulink;
-  final VoidCallback? onTap;
+
   @override
-  Widget build(BuildContext context) => ListTile(
-    onTap: onTap,
-    title: Text(ulink.uCode),
-    trailing: onTap == null ? null : const Icon(Icons.chevron_right),
-    subtitle: Text(
-      [
-        'Integration mode: ${ulink.udimC ?? ulink.udimI ?? 'Unknown'}',
-        'Active: ${_yesNo(ulink.uia)}',
-        'Flashed: ${_yesNo(ulink.uif)}',
-        if (ulink.umd != null) 'Maximum devices: ${ulink.umd}',
-        if (ulink.dCount != null) 'Devices: ${ulink.dCount}',
-      ].join('\n'),
+  Widget build(BuildContext context) => Container(
+    decoration: BoxDecoration(
+      color: Theme.of(
+        context,
+      ).colorScheme.surfaceContainerHigh.withValues(alpha: .94),
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+    ),
+    child: ListTile(
+      contentPadding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+      leading: Container(
+        width: 88,
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.primary.withValues(alpha: .1),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: Theme.of(context).colorScheme.primary.withValues(alpha: .3),
+          ),
+        ),
+        child: Text(
+          ulink.uCode,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(context).textTheme.labelLarge?.copyWith(
+            fontFamily: 'monospace',
+            letterSpacing: 1.15,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+      title: Text(ulink.uCode),
+      subtitle: Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                _CompanyAdminStatusChip(
+                  label: _activeLabel(ulink.uia),
+                  icon: ulink.uia == true
+                      ? Icons.check_circle_outline
+                      : Icons.pause_circle_outline,
+                  color: ulink.uia == true
+                      ? const Color(0xFF2E9E6F)
+                      : Theme.of(context).colorScheme.tertiary,
+                ),
+                _CompanyAdminStatusChip(
+                  label: ulink.uif == true ? 'Flashed' : 'Not flashed',
+                  icon: ulink.uif == true
+                      ? Icons.bolt_outlined
+                      : Icons.pending_outlined,
+                  color: ulink.uif == true
+                      ? const Color(0xFF2E9E6F)
+                      : Theme.of(context).colorScheme.tertiary,
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              [
+                'Integration mode: ${ulink.udimC ?? ulink.udimI ?? 'Unknown'}',
+                'Active: ${_yesNo(ulink.uia)}',
+                'Flashed: ${_yesNo(ulink.uif)}',
+                if (ulink.umd != null) 'Maximum devices: ${ulink.umd}',
+                if (ulink.dCount != null) 'Devices: ${ulink.dCount}',
+              ].join('\n'),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _CompanyAdminStatusChip extends StatelessWidget {
+  const _CompanyAdminStatusChip({
+    required this.label,
+    required this.icon,
+    required this.color,
+  });
+
+  final String label;
+  final IconData icon;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    constraints: const BoxConstraints(minHeight: 28),
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+    decoration: BoxDecoration(
+      color: color.withValues(alpha: .12),
+      borderRadius: BorderRadius.circular(999),
+      border: Border.all(color: color.withValues(alpha: .4)),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 14, color: color),
+        const SizedBox(width: 4),
+        Text(label, style: Theme.of(context).textTheme.labelSmall),
+      ],
+    ),
+  );
+}
+
+class _CompanyAdminEmptySurface extends StatelessWidget {
+  const _CompanyAdminEmptySurface(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(24),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Icon(Icons.hub_outlined, size: 36),
+        const SizedBox(height: 12),
+        Text(text, textAlign: TextAlign.center),
+      ],
     ),
   );
 }
@@ -1477,23 +2476,6 @@ class _Empty extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.all(16),
     child: Text(text, textAlign: TextAlign.center),
-  );
-}
-
-class _Retry extends StatelessWidget {
-  const _Retry({required this.error, required this.onRetry});
-  final String error;
-  final VoidCallback onRetry;
-  @override
-  Widget build(BuildContext context) => Center(
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(error, textAlign: TextAlign.center),
-        const SizedBox(height: 12),
-        OutlinedButton(onPressed: onRetry, child: const Text('Retry')),
-      ],
-    ),
   );
 }
 
