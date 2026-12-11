@@ -66,8 +66,7 @@ class ScannerStatusChip extends StatelessWidget {
     return Semantics(
       liveRegion: true,
       label: 'Scanner status: $message',
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
+      child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
         decoration: BoxDecoration(
           color: scheme.surface.withValues(alpha: .94),
