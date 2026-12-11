@@ -159,6 +159,7 @@ class _UlinkWifiProvisioningScreenState
       await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
+          backgroundColor: Theme.of(context).colorScheme.surfaceContainerHigh,
           title: const Text('Replace unsaved changes?'),
           content: const Text(
             'Some fields are being edited or contain unsaved changes. Replace them with the settings currently stored on U-Link?',
@@ -196,6 +197,7 @@ class _UlinkWifiProvisioningScreenState
       await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
+          backgroundColor: Theme.of(context).colorScheme.surfaceContainerHigh,
           title: const Text('CONFIRM?'),
           content: Text(_confirmationMessage(key, value)),
           actions: [
@@ -271,15 +273,60 @@ class _UlinkWifiProvisioningScreenState
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('U-Link Settings')),
+    appBar: AppBar(
+      backgroundColor: Colors.transparent,
+      surfaceTintColor: Colors.transparent,
+      scrolledUnderElevation: 0,
+      flexibleSpace: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: RadialGradient(
+            center: const Alignment(-.48, -1.08),
+            radius: 1.7,
+            colors: [
+              const Color(0xFFFF7BAA).withValues(alpha: .2),
+              const Color(0xFF8955D9).withValues(alpha: .14),
+              Colors.transparent,
+            ],
+            stops: const [0, .55, 1],
+          ),
+        ),
+      ),
+      title: const Text('U-Link Settings'),
+    ),
     body: SafeArea(
       child: ListView(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(16),
         children: [
-          Text(
+          _GlassCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFFFF7BAA), Color(0xFF8955D9)],
+                        ),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: const Icon(
+                        Icons.wifi_tethering_outlined,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
             'Connected to ${widget.client.deviceName}',
             style: Theme.of(context).textTheme.titleMedium,
-          ),
+                      ),
+                    ),
+                    _StatusDot(ready: _loaded, error: _loadError != null),
+                  ],
+                ),
           const SizedBox(height: 8),
           if (!_loaded) const LinearProgressIndicator(),
           if (!_loaded) const SizedBox(height: 8),
@@ -290,19 +337,25 @@ class _UlinkWifiProvisioningScreenState
               child: Text(
                 _loadError!,
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ),
+                ],
               ),
             ),
-          const SizedBox(height: 16),
-          OutlinedButton.icon(
-            onPressed: _refreshing || _saving != null ? null : _refresh,
-            icon: _refreshing
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.refresh),
-            label: Text(_refreshing ? 'Refreshing...' : 'Refresh / Get All'),
+          const SizedBox(height: 12),
+          _GlassCard(
+            padding: const EdgeInsets.all(8),
+            child: OutlinedButton.icon(
+              onPressed: _refreshing || _saving != null ? null : _refresh,
+              icon: _refreshing
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.refresh_outlined),
+              label: Text(_refreshing ? 'Refreshing...' : 'Refresh / Get All'),
+            ),
           ),
           const SizedBox(height: 20),
           _textSetting(
@@ -319,13 +372,26 @@ class _UlinkWifiProvisioningScreenState
             _password,
             _passwordFocus,
             obscureText: _obscurePassword,
-            suffixIcon: IconButton(
-              onPressed: () =>
-                  setState(() => _obscurePassword = !_obscurePassword),
-              icon: Icon(
-                _obscurePassword ? Icons.visibility : Icons.visibility_off,
+            suffixIcon: Padding(
+              padding: const EdgeInsets.all(4),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Theme.of(
+                    context,
+                  ).colorScheme.primary.withValues(alpha: .1),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: IconButton(
+                  onPressed: () =>
+                      setState(() => _obscurePassword = !_obscurePassword),
+                  icon: Icon(
+                    _obscurePassword
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                  ),
+                  tooltip: _obscurePassword ? 'Show password' : 'Hide password',
+                ),
               ),
-              tooltip: _obscurePassword ? 'Show password' : 'Hide password',
             ),
             textInputAction: TextInputAction.next,
           ),
@@ -354,7 +420,7 @@ class _UlinkWifiProvisioningScreenState
       obscureText: obscureText,
       textInputAction: textInputAction,
       onChanged: (_) => setState(() => _status[key] = 'Unsaved changes'),
-      decoration: InputDecoration(labelText: label, suffixIcon: suffixIcon),
+      decoration: _inputDecoration(label, suffixIcon: suffixIcon),
     ),
   );
 
@@ -363,7 +429,7 @@ class _UlinkWifiProvisioningScreenState
     DropdownButtonFormField<String>(
       key: ValueKey<String>(_mode),
       initialValue: _mode,
-      decoration: const InputDecoration(labelText: 'Mode'),
+      decoration: _inputDecoration('Mode'),
       items: const [
         DropdownMenuItem(value: 'WIFI', child: Text('WIFI')),
         DropdownMenuItem(value: 'GSM', child: Text('GSM')),
@@ -381,34 +447,145 @@ class _UlinkWifiProvisioningScreenState
     ),
   );
 
-  Widget _settingRow(UlinkSettingsKey key, Widget input) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      input,
-      const SizedBox(height: 8),
-      Row(
-        children: [
-          Expanded(
-            child: Text(
-              _status[key] ?? '',
-              style: TextStyle(
-                color:
-                    (_status[key] ?? '').contains('not saved') ||
-                        (_status[key] ?? '').contains('must') ||
-                        (_status[key] ?? '').contains('unsupported')
-                    ? Theme.of(context).colorScheme.error
-                    : null,
+  InputDecoration _inputDecoration(String label, {Widget? suffixIcon}) =>
+      InputDecoration(
+        labelText: label,
+        suffixIcon: suffixIcon,
+        filled: true,
+        fillColor: Theme.of(
+          context,
+        ).colorScheme.surfaceContainerHigh.withValues(alpha: .88),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(18),
+          borderSide: BorderSide.none,
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(18),
+          borderSide: BorderSide(
+            color: Theme.of(context).colorScheme.outlineVariant,
+          ),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(18),
+          borderSide: BorderSide(color: Theme.of(context).colorScheme.primary),
+        ),
+      );
+
+  Widget _settingRow(UlinkSettingsKey key, Widget input) => _GlassCard(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        input,
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  _status[key] ?? '',
+                  style: TextStyle(
+                    color:
+                        (_status[key] ?? '').contains('not saved') ||
+                            (_status[key] ?? '').contains('must') ||
+                            (_status[key] ?? '').contains('unsupported')
+                        ? Theme.of(context).colorScheme.error
+                        : null,
+                  ),
+                ),
               ),
             ),
-          ),
-          FilledButton(
-            onPressed: !_loaded || _saving != null || _refreshing || _confirming
-                ? null
-                : () => _requestSave(key),
-            child: Text(_saving == key ? 'Saving...' : 'Set'),
-          ),
-        ],
+            const SizedBox(width: 12),
+            _GradientActionButton(
+              onPressed:
+                  !_loaded || _saving != null || _refreshing || _confirming
+                  ? null
+                  : () => _requestSave(key),
+              label: _saving == key ? 'Saving...' : 'Set',
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
+}
+
+class _GlassCard extends StatelessWidget {
+  const _GlassCard({required this.child, this.padding});
+
+  final Widget child;
+  final EdgeInsetsGeometry? padding;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: padding ?? const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      color: Theme.of(
+        context,
+      ).colorScheme.surfaceContainerHigh.withValues(alpha: .92),
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+    ),
+    child: child,
+  );
+}
+
+class _StatusDot extends StatelessWidget {
+  const _StatusDot({required this.ready, required this.error});
+
+  final bool ready;
+  final bool error;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = error
+        ? Theme.of(context).colorScheme.error
+        : ready
+        ? const Color(0xFF2E9E6F)
+        : Theme.of(context).colorScheme.primary;
+    return Semantics(
+      label: error
+          ? 'Settings status: error'
+          : ready
+          ? 'Settings status: loaded'
+          : 'Settings status: loading',
+      child: Container(
+        width: 12,
+        height: 12,
+        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
       ),
-    ],
+    );
+  }
+}
+
+class _GradientActionButton extends StatelessWidget {
+  const _GradientActionButton({required this.onPressed, required this.label});
+
+  final VoidCallback? onPressed;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 48,
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: onPressed == null
+            ? null
+            : const LinearGradient(
+                colors: [Color(0xFFFF7BAA), Color(0xFF8955D9)],
+              ),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: FilledButton(
+        style: FilledButton.styleFrom(
+          backgroundColor: onPressed == null ? null : Colors.transparent,
+          foregroundColor: Colors.white,
+          minimumSize: const Size(72, 48),
+        ),
+        onPressed: onPressed,
+        child: Text(label),
+      ),
+    ),
   );
 }
