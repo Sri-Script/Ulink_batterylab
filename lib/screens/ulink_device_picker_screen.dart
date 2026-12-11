@@ -46,6 +46,7 @@ class _UlinkDevicePickerScreenState extends State<UlinkDevicePickerScreen> {
   bool _connecting = false;
   bool _loggingOut = false;
   String? _error;
+  String? _selectedDeviceId;
 
   @override
   void initState() {
@@ -142,6 +143,7 @@ class _UlinkDevicePickerScreenState extends State<UlinkDevicePickerScreen> {
     setState(() {
       _connecting = true;
       _error = null;
+      _selectedDeviceId = result.device.remoteId.str;
     });
     final connector = widget.clientConnector;
     UlinkSettingsClient? client;
@@ -166,7 +168,12 @@ class _UlinkDevicePickerScreenState extends State<UlinkDevicePickerScreen> {
       await client?.disconnect();
       if (mounted) setState(() => _error = _clean(error));
     } finally {
-      if (mounted) setState(() => _connecting = false);
+      if (mounted) {
+        setState(() {
+          _connecting = false;
+          _selectedDeviceId = null;
+        });
+      }
     }
   }
 
@@ -210,6 +217,23 @@ class _UlinkDevicePickerScreenState extends State<UlinkDevicePickerScreen> {
       ..sort((a, b) => b.rssi.compareTo(a.rssi));
     return Scaffold(
       appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 0,
+        flexibleSpace: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: RadialGradient(
+              center: const Alignment(-.48, -1.08),
+              radius: 1.7,
+              colors: [
+                const Color(0xFFFF7BAA).withValues(alpha: .2),
+                const Color(0xFF8955D9).withValues(alpha: .14),
+                Colors.transparent,
+              ],
+              stops: const [0, .55, 1],
+            ),
+          ),
+        ),
         title: const Text('Choose U-Link device'),
         actions: [
           UlinkLogoutButton(
@@ -224,51 +248,193 @@ class _UlinkDevicePickerScreenState extends State<UlinkDevicePickerScreen> {
           children: [
             Padding(
               padding: const EdgeInsets.all(16),
-              child: Row(
+              child: Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Theme.of(
+                    context,
+                  ).colorScheme.surfaceContainerHigh.withValues(alpha: .92),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.outlineVariant.withValues(alpha: .8),
+                  ),
+                ),
+                child: Row(
                 children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFFFF7BAA), Color(0xFF8955D9)],
+                      ),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Icon(
+                      _scanning
+                          ? Icons.bluetooth_searching_outlined
+                          : Icons.bluetooth_outlined,
+                      color: Colors.white,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
                   Expanded(
-                    child: Text(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
                       _scanning
                           ? 'Scanning nearby U-Link devices…'
                           : 'Select a nearby U-Link device.',
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          'Bluetooth permission required to scan',
+                          style: Theme.of(context).textTheme.labelSmall,
+                        ),
+                      ],
                     ),
                   ),
-                  IconButton(
-                    onPressed: _connecting ? null : _startScan,
-                    tooltip: 'Scan again',
-                    icon: const Icon(Icons.refresh),
+                  const SizedBox(width: 8),
+                  SizedBox(
+                    width: 48,
+                    height: 48,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: _connecting
+                            ? null
+                            : const LinearGradient(
+                                colors: [
+                                  Color(0xFFFF7BAA),
+                                  Color(0xFF8955D9),
+                                ],
+                              ),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: IconButton(
+                        onPressed: _connecting ? null : _startScan,
+                        tooltip: 'Scan again',
+                        color: Colors.white,
+                        icon: const Icon(Icons.refresh_outlined),
+                      ),
+                    ),
                   ),
                 ],
+                ),
               ),
             ),
             if (_error != null)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Text(
-                  _error!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.errorContainer.withValues(alpha: .92),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: Theme.of(context).colorScheme.error.withValues(
+                        alpha: .45,
+                      ),
+                    ),
+                  ),
+                  child: Text(
+                    _error!,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
                 ),
               ),
             Expanded(
               child: devices.isEmpty
-                  ? const Center(
-                      child: Text('No matching U-Link advertisements found.'),
+                  ? Center(
+                      child: Container(
+                        margin: const EdgeInsets.all(24),
+                        padding: const EdgeInsets.all(24),
+                        decoration: BoxDecoration(
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.surfaceContainerHigh.withValues(
+                            alpha: .92,
+                          ),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: Theme.of(context).colorScheme.outlineVariant,
+                          ),
+                        ),
+                        child: const Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.bluetooth_disabled_outlined, size: 36),
+                            SizedBox(height: 12),
+                            Text(
+                              'No matching U-Link advertisements found.',
+                              textAlign: TextAlign.center,
+                            ),
+                          ],
+                        ),
+                      ),
                     )
                   : ListView.separated(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                       itemCount: devices.length,
-                      separatorBuilder: (_, _) => const Divider(height: 1),
+                      separatorBuilder: (_, _) => const SizedBox(height: 8),
                       itemBuilder: (context, index) {
                         final result = devices[index];
                         final name = result.advertisementData.advName;
-                        return ListTile(
-                          enabled: !_connecting,
-                          title: Text(
-                            name.isEmpty ? 'Unnamed U-Link device' : name,
+                        final selected =
+                            _selectedDeviceId == result.device.remoteId.str;
+                        return Container(
+                          decoration: BoxDecoration(
+                            color: selected
+                                ? null
+                                : Theme.of(context)
+                                      .colorScheme
+                                      .surfaceContainerHigh
+                                      .withValues(alpha: .94),
+                            gradient: selected
+                                ? const LinearGradient(
+                                    colors: [
+                                      Color(0xFFFF7BAA),
+                                      Color(0xFF8955D9),
+                                    ],
+                                  )
+                                : null,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: selected
+                                  ? Colors.white.withValues(alpha: .5)
+                                  : Theme.of(
+                                      context,
+                                    ).colorScheme.outlineVariant,
+                            ),
                           ),
+                          child: ListTile(
+                            enabled: !_connecting,
+                            selected: selected,
+                            leading: Icon(
+                              _signalIcon(result.rssi),
+                              color: selected
+                                  ? Colors.white
+                                  : Theme.of(context).colorScheme.primary,
+                            ),
+                            title: Text(
+                              name.isEmpty ? 'Unnamed U-Link device' : name,
+                              style: selected
+                                  ? const TextStyle(color: Colors.white)
+                                  : null,
+                            ),
                           subtitle: Text(
                             '${result.device.remoteId.str}  •  RSSI ${result.rssi} dBm',
                           ),
-                          trailing: _connecting
+                          trailing: _connecting && selected
                               ? const SizedBox(
                                   width: 20,
                                   height: 20,
@@ -277,7 +443,8 @@ class _UlinkDevicePickerScreenState extends State<UlinkDevicePickerScreen> {
                                   ),
                                 )
                               : const Icon(Icons.chevron_right),
-                          onTap: () => _connect(result),
+                            onTap: () => _connect(result),
+                          ),
                         );
                       },
                     ),
@@ -287,6 +454,12 @@ class _UlinkDevicePickerScreenState extends State<UlinkDevicePickerScreen> {
       ),
     );
   }
+}
+
+IconData _signalIcon(int rssi) {
+  if (rssi >= -60) return Icons.signal_cellular_alt;
+  if (rssi >= -80) return Icons.signal_cellular_alt_outlined;
+  return Icons.signal_cellular_nodata_outlined;
 }
 
 class UlinkLogoutButton extends StatelessWidget {
@@ -331,9 +504,26 @@ class UlinkLogoutButton extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => IconButton(
-    onPressed: loggingOut ? null : () => _logout(context),
-    icon: const Icon(Icons.logout),
-    tooltip: 'Log out',
+  Widget build(BuildContext context) => Semantics(
+    label: 'Log out',
+    button: true,
+    child: SizedBox(
+      width: 48,
+      height: 48,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.errorContainer.withValues(
+            alpha: .82,
+          ),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: IconButton(
+          onPressed: loggingOut ? null : () => _logout(context),
+          color: Theme.of(context).colorScheme.error,
+          icon: const Icon(Icons.logout_outlined),
+          tooltip: 'Log out',
+        ),
+      ),
+    ),
   );
 }
