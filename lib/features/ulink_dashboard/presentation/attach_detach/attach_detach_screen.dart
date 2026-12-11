@@ -5,7 +5,6 @@ import '../../../../core/theme/app_tokens.dart';
 import '../../../../models/ulink_api_models.dart';
 import '../../../../services/ulink_api_repository.dart';
 import '../../../../services/ulink_login_preferences.dart';
-import 'attach_more_ulinks_button.dart';
 import '../widgets/dashboard_widgets.dart';
 import '../widgets/unflash_ulink_action.dart';
 
@@ -68,6 +67,7 @@ class AttachDetachScreen extends StatelessWidget {
       builder: (sheetContext) => Theme(
         data: Theme.of(context),
         child: _StockUlinkPicker(
+          company: company,
           stock: stock,
           assignedUlinks: future,
           onRetry: onRetryAssigned,
@@ -92,15 +92,61 @@ class AttachDetachScreen extends StatelessWidget {
         AppTokens.s24,
       ),
       children: [
-        Text(
-          'Company Ulink Management',
-          style: Theme.of(context).textTheme.headlineSmall,
-        ),
-        const SizedBox(height: AppTokens.s4),
-        Text(
-          'Review assigned Ulinks or choose a Ulink for the existing Flash flow.',
-          style: TextStyle(
-            color: Theme.of(context).extension<UlinkThemeTokens>()!.textMuted,
+        Semantics(
+          label: company == null
+              ? 'Ulink assignment status: select a company'
+              : 'Ulink assignment status: managing ${company.cName}',
+          child: AppCard(
+            accent: company != null,
+            padding: const EdgeInsets.all(AppTokens.s16),
+            child: Row(
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFFFF7BAA), Color(0xFF8955D9)],
+                    ),
+                    borderRadius: BorderRadius.circular(AppTokens.r16),
+                  ),
+                  child: const Icon(Icons.link_outlined, color: Colors.white),
+                ),
+                const SizedBox(width: AppTokens.s12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Company Ulink Management',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: AppTokens.s4),
+                      Text(
+                        'Review assigned Ulinks or choose a Ulink for the existing Flash flow.',
+                        style: TextStyle(
+                          color: Theme.of(
+                            context,
+                          ).extension<UlinkThemeTokens>()!.textMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: AppTokens.s8),
+                Flexible(
+                  child: StatusChip(
+                    label: company == null ? 'Select company' : 'Assigned',
+                    icon: company == null
+                        ? Icons.business_outlined
+                        : Icons.check_circle_outline,
+                    color: company == null
+                        ? null
+                        : Theme.of(context).extension<UlinkThemeTokens>()!.success,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
         const SizedBox(height: AppTokens.s16),
@@ -112,12 +158,20 @@ class AttachDetachScreen extends StatelessWidget {
           onTap: () => _pickCompany(context),
         ),
         const SizedBox(height: AppTokens.s12),
-        AttachMoreUlinksButton(
-          key: const Key('attach-more-ulinks'),
-          companyName: company?.cName,
-          onPressed: company == null
-              ? null
-              : () => _pickStockUlink(context, company),
+        Semantics(
+          label: company == null
+              ? 'Attach more Ulinks'
+              : 'Attach more Ulinks to ${company.cName}',
+          button: true,
+          enabled: company != null,
+          child: PrimaryActionButton(
+            key: const Key('attach-more-ulinks'),
+            label: 'Attach More Ulinks',
+            icon: Icons.add_link_outlined,
+            onPressed: company == null
+                ? null
+                : () => _pickStockUlink(context, company),
+          ),
         ),
         if (company == null) ...[
           const SizedBox(height: AppTokens.s8),
@@ -240,6 +294,7 @@ class AssignedUlinkRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AppCard(
+    solid: true,
     padding: const EdgeInsets.all(AppTokens.s12),
     child: Row(
       children: [
@@ -273,6 +328,7 @@ class StockUlinkRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AppCard(
+    solid: true,
     padding: const EdgeInsets.all(AppTokens.s12),
     child: Row(
       children: [
@@ -289,10 +345,13 @@ class StockUlinkRow extends StatelessWidget {
             ],
           ),
         ),
-        AttachFlashAction(
-          ulink: ulink,
-          company: company,
-          onPressed: onAttachFlash,
+        Padding(
+          padding: const EdgeInsets.only(left: AppTokens.s12),
+          child: AttachFlashAction(
+            ulink: ulink,
+            company: company,
+            onPressed: onAttachFlash,
+          ),
         ),
       ],
     ),
@@ -330,11 +389,24 @@ class AttachFlashAction extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     label: 'Flash and attach ${ulink.uCode} to ${company.cName}',
     button: true,
-    child: IconButton(
-      key: Key('attach-flash-${ulink.uid}'),
-      tooltip: 'Flash and attach',
-      onPressed: onPressed,
-      icon: const Icon(Icons.add_link),
+    child: SizedBox(
+      width: 48,
+      height: 48,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [Color(0xFFFF7BAA), Color(0xFF8955D9)],
+          ),
+          borderRadius: BorderRadius.circular(AppTokens.r16),
+        ),
+        child: IconButton(
+          key: Key('attach-flash-${ulink.uid}'),
+          tooltip: 'Flash and attach',
+          color: Colors.white,
+          onPressed: onPressed,
+          icon: const Icon(Icons.add_link),
+        ),
+      ),
     ),
   );
 }
@@ -358,18 +430,27 @@ class UnflashDetachAction extends StatelessWidget {
   final ValueChanged<List<ApiUlink>> onCompleted;
 
   @override
-  Widget build(BuildContext context) => UlinkUnflashAction(
-    company: company,
-    ulink: ulink,
-    session: session,
-    repository: repository,
-    loginPreferences: loginPreferences,
-    onCompleted: onCompleted,
-    presentation: UlinkUnflashPresentation.detachIcon,
-    semanticLabel: 'Unflash and detach ${ulink.uCode} from ${company.cName}',
-    confirmationMessage:
-        'Are you sure you want to detach Ulink ${ulink.uCode} from ${company.cName}? It will be unflashed and returned to Ulink stock.',
-    confirmationActionLabel: 'Detach',
+  Widget build(BuildContext context) => Container(
+    decoration: BoxDecoration(
+      color: Theme.of(context).colorScheme.errorContainer.withValues(alpha: .44),
+      borderRadius: BorderRadius.circular(AppTokens.r12),
+      border: Border.all(
+        color: Theme.of(context).colorScheme.error.withValues(alpha: .45),
+      ),
+    ),
+    child: UlinkUnflashAction(
+      company: company,
+      ulink: ulink,
+      session: session,
+      repository: repository,
+      loginPreferences: loginPreferences,
+      onCompleted: onCompleted,
+      presentation: UlinkUnflashPresentation.detachIcon,
+      semanticLabel: 'Unflash and detach ${ulink.uCode} from ${company.cName}',
+      confirmationMessage:
+          'Are you sure you want to detach Ulink ${ulink.uCode} from ${company.cName}? It will be unflashed and returned to Ulink stock.',
+      confirmationActionLabel: 'Detach',
+    ),
   );
 }
 
@@ -378,22 +459,31 @@ List<ApiUlink> _uniqueByUcode(List<ApiUlink> ulinks) {
   return ulinks.where((ulink) => seen.add(ulink.uCode)).toList(growable: false);
 }
 
-class _StockUlinkPicker extends StatelessWidget {
+class _StockUlinkPicker extends StatefulWidget {
   const _StockUlinkPicker({
+    required this.company,
     required this.stock,
     required this.assignedUlinks,
     required this.onRetry,
     required this.onSelected,
   });
 
+  final ApiCompany company;
   final List<ApiUlink> stock;
   final Future<List<ApiUlink>> assignedUlinks;
   final VoidCallback onRetry;
   final ValueChanged<ApiUlink> onSelected;
 
   @override
+  State<_StockUlinkPicker> createState() => _StockUlinkPickerState();
+}
+
+class _StockUlinkPickerState extends State<_StockUlinkPicker> {
+  String _query = '';
+
+  @override
   Widget build(BuildContext context) => FutureBuilder<List<ApiUlink>>(
-    future: assignedUlinks,
+    future: widget.assignedUlinks,
     builder: (context, snapshot) {
       if (snapshot.connectionState != ConnectionState.done) {
         return const SafeArea(
@@ -417,7 +507,7 @@ class _StockUlinkPicker extends StatelessWidget {
             child: ErrorState(
               onRetry: () {
                 Navigator.pop(context);
-                onRetry();
+                widget.onRetry();
               },
             ),
           ),
@@ -427,7 +517,7 @@ class _StockUlinkPicker extends StatelessWidget {
           .map((ulink) => ulink.uCode)
           .toSet();
       final eligible = _uniqueByUcode(
-        stock
+        widget.stock
             .where(
               (ulink) =>
                   ulink.uif != true && !assignedCodes.contains(ulink.uCode),
@@ -445,11 +535,90 @@ class _StockUlinkPicker extends StatelessWidget {
           ),
         );
       }
-      return SearchablePickerBottomSheet<ApiUlink>(
-        title: 'Select a Ulink to attach',
-        items: eligible,
-        labelFor: (ulink) => ulink.uCode,
-        onSelected: onSelected,
+      final normalized = _query.trim().toLowerCase();
+      final matching = eligible
+          .where((ulink) => ulink.uCode.toLowerCase().contains(normalized))
+          .toList(growable: false);
+      return SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppTokens.s16,
+            AppTokens.s16,
+            AppTokens.s16,
+            AppTokens.s24,
+          ),
+          child: SizedBox(
+            height: MediaQuery.sizeOf(context).height * .68,
+            child: Column(
+              children: [
+                const AppCard(
+                  padding: EdgeInsets.all(AppTokens.s12),
+                  child: Row(
+                    children: [
+                      Icon(Icons.inventory_2_outlined),
+                      SizedBox(width: AppTokens.s8),
+                      Text('Select a Ulink to attach'),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: AppTokens.s12),
+                TextField(
+                  autofocus: true,
+                  onChanged: (value) => setState(() => _query = value),
+                  decoration: InputDecoration(
+                    prefixIcon: const Icon(Icons.search),
+                    hintText: 'Search',
+                    filled: true,
+                    fillColor: Theme.of(
+                      context,
+                    ).colorScheme.surfaceContainerHigh.withValues(alpha: .9),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppTokens.r16),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppTokens.s12),
+                Expanded(
+                  child: matching.isEmpty
+                      ? const EmptyState(
+                          icon: Icons.search_off_outlined,
+                          message: 'No matching items found.',
+                        )
+                      : ListView.separated(
+                          itemCount: matching.length,
+                          separatorBuilder: (_, _) => const SizedBox(
+                            height: AppTokens.s8,
+                          ),
+                          itemBuilder: (_, index) {
+                            final ulink = matching[index];
+                            return Semantics(
+                              label:
+                                  'Flash and attach ${ulink.uCode} to ${widget.company.cName}',
+                              button: true,
+                              child: Material(
+                                color: Colors.transparent,
+                                child: InkWell(
+                                  onTap: () => widget.onSelected(ulink),
+                                  borderRadius: BorderRadius.circular(
+                                    AppTokens.r20,
+                                  ),
+                                  child: StockUlinkRow(
+                                    ulink: ulink,
+                                    company: widget.company,
+                                    onAttachFlash: () =>
+                                        widget.onSelected(ulink),
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                ),
+              ],
+            ),
+          ),
+        ),
       );
     },
   );
