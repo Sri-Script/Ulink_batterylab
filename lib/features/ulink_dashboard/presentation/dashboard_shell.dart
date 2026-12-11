@@ -113,6 +113,27 @@ class _DashboardShellState extends State<DashboardShell> {
                 child: Scaffold(
                   appBar: AppBar(
                     automaticallyImplyLeading: false,
+                    backgroundColor: Colors.transparent,
+                    surfaceTintColor: Colors.transparent,
+                    scrolledUnderElevation: 0,
+                    flexibleSpace: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: RadialGradient(
+                          center: const Alignment(-.48, -1.08),
+                          radius: 1.7,
+                          colors: [
+                            const Color(0xFFFF7BAA).withValues(
+                              alpha: brightness == Brightness.dark ? .25 : .13,
+                            ),
+                            const Color(0xFF8955D9).withValues(
+                              alpha: brightness == Brightness.dark ? .22 : .10,
+                            ),
+                            Colors.transparent,
+                          ],
+                          stops: const [0, .55, 1],
+                        ),
+                      ),
+                    ),
                     title: const Text('Ulink Dashboard'),
                     actions: [
                       Semantics(
@@ -223,6 +244,7 @@ class _DashboardShellState extends State<DashboardShell> {
                     ],
                   ),
                   bottomNavigationBar: NavigationBar(
+                    backgroundColor: theme.colorScheme.surfaceContainerHigh,
                     selectedIndex: _index,
                     onDestinationSelected: (index) =>
                         setState(() => _index = index),
