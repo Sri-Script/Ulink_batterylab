@@ -55,8 +55,8 @@ class _CalibrationCertificateScreenState
     super.dispose();
   }
 
-  Future<void> _captureSignature() async {
-    final signature = await showSignatureCaptureDialog(context);
+  Future<void> _captureSignature(BuildContext signatureContext) async {
+    final signature = await showSignatureCaptureDialog(signatureContext);
     if (signature != null && mounted) setState(() => _signaturePng = signature);
   }
 
@@ -113,13 +113,33 @@ class _CalibrationCertificateScreenState
   @override
   Widget build(BuildContext context) {
     final values = VerifiedVoltageCalibration.tryFrom(widget.record)!;
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     return Scaffold(
-      appBar: AppBar(title: const Text('Generate certificate')),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          Card.filled(
+      extendBodyBehindAppBar: true,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 0,
+        title: const Text('Generate certificate'),
+      ),
+      body: Container(
+        decoration: BoxDecoration(
+          color: scheme.surface,
+          gradient: RadialGradient(
+            center: const Alignment(-.48, -1.08),
+            radius: 1.1,
+            colors: [
+              scheme.primary.withValues(alpha: isDark ? .30 : .15),
+              scheme.surface,
+            ],
+          ),
+        ),
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, kToolbarHeight + 24, 20, 28),
+          children: [
+          _CertificateGlassCard(
             child: Padding(
               padding: const EdgeInsets.all(20),
               child: Column(
@@ -153,7 +173,7 @@ class _CalibrationCertificateScreenState
             ),
           ),
           const SizedBox(height: 16),
-          Card.outlined(
+          _CertificateGlassCard(
             child: Padding(
               padding: const EdgeInsets.all(20),
               child: Column(
@@ -167,26 +187,71 @@ class _CalibrationCertificateScreenState
                   TextField(
                     controller: _issuer,
                     textCapitalization: TextCapitalization.words,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       labelText: 'Issuer name',
-                      border: OutlineInputBorder(),
+                      filled: true,
+                      fillColor: scheme.surface.withValues(alpha: .46),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(20),
+                        borderSide: BorderSide.none,
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(20),
+                        borderSide: BorderSide(
+                          color: scheme.outlineVariant.withValues(alpha: .72),
+                        ),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(20),
+                        borderSide: BorderSide(color: scheme.primary, width: 1.5),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 16),
-                  OutlinedButton.icon(
-                    onPressed: _generating ? null : _captureSignature,
-                    icon: const Icon(Icons.draw),
-                    label: Text(
-                      _signaturePng == null
-                          ? 'Capture manual signature'
-                          : 'Replace manual signature',
+                  Theme(
+                    data: theme.copyWith(
+                      dialogTheme: theme.dialogTheme.copyWith(
+                        backgroundColor: scheme.surfaceContainerHigh,
+                        surfaceTintColor: Colors.transparent,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(28),
+                        ),
+                      ),
+                    ),
+                    child: Builder(
+                      builder: (signatureContext) => OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size.fromHeight(48),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                        ),
+                        onPressed: _generating
+                            ? null
+                            : () => _captureSignature(signatureContext),
+                        icon: const Icon(Icons.draw),
+                        label: Text(
+                          _signaturePng == null
+                              ? 'Capture manual signature'
+                              : 'Replace manual signature',
+                        ),
+                      ),
                     ),
                   ),
                   if (_signaturePng != null) ...[
                     const SizedBox(height: 12),
-                    Text(
-                      'Manual signature captured',
-                      style: TextStyle(color: scheme.primary),
+                    Semantics(
+                      label: 'Authorization status: Manual signature captured',
+                      child: Row(
+                        children: [
+                          Icon(Icons.verified, color: scheme.primary, size: 18),
+                          const SizedBox(width: 6),
+                          Text(
+                            'Manual signature captured',
+                            style: TextStyle(color: scheme.primary),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ],
@@ -194,18 +259,36 @@ class _CalibrationCertificateScreenState
             ),
           ),
           const SizedBox(height: 24),
-          FilledButton.icon(
-            onPressed: _generating ? null : _generate,
-            icon: _generating
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.picture_as_pdf),
-            label: const Text('Generate certificate PDF'),
+          SizedBox(
+            height: 52,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(colors: [scheme.primary, scheme.tertiary]),
+                borderRadius: BorderRadius.circular(22),
+              ),
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: Colors.transparent,
+                  foregroundColor: scheme.onPrimary,
+                  shadowColor: Colors.transparent,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(22),
+                  ),
+                ),
+                onPressed: _generating ? null : _generate,
+                icon: _generating
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.picture_as_pdf),
+                label: const Text('Generate certificate PDF'),
+              ),
+            ),
           ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -218,10 +301,36 @@ class _CalibrationCertificateScreenState
         Expanded(
           child: Text(
             value,
-            style: const TextStyle(fontWeight: FontWeight.w600),
+            style: const TextStyle(
+              fontFamily: 'monospace',
+              fontWeight: FontWeight.w800,
+              letterSpacing: .7,
+            ),
           ),
         ),
       ],
     ),
   );
+}
+
+class _CertificateGlassCard extends StatelessWidget {
+  const _CertificateGlassCard({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Container(
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHigh.withValues(
+          alpha: theme.brightness == Brightness.dark ? .84 : .95,
+        ),
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(color: scheme.outlineVariant.withValues(alpha: .72)),
+      ),
+      child: child,
+    );
+  }
 }
