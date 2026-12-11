@@ -203,56 +203,82 @@ class _VtmDemoShellState extends State<VtmDemoCalibrationScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: const Text('VTM-TEST Dashboard'),
-      actions: [
-        IconButton(
-          onPressed: store.refresh,
-          icon: const Icon(Icons.refresh),
-          tooltip: 'Refresh readings',
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Scaffold(
+      extendBodyBehindAppBar: true,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 0,
+        title: const Text('VTM-TEST Dashboard'),
+        actions: [
+          IconButton(
+            onPressed: store.refresh,
+            icon: const Icon(Icons.refresh),
+            tooltip: 'Refresh readings',
+          ),
+        ],
+      ),
+      bottomNavigationBar: NavigationBar(
+        backgroundColor: colors.surfaceContainerHigh.withValues(
+          alpha: isDark ? .92 : .96,
         ),
-      ],
-    ),
-    bottomNavigationBar: NavigationBar(
-      selectedIndex: tab,
-      onDestinationSelected: (index) => setState(() => tab = index),
-      destinations: const [
-        NavigationDestination(
-          icon: Icon(Icons.dashboard_outlined),
-          label: 'Dashboard',
+        indicatorColor: colors.primaryContainer,
+        selectedIndex: tab,
+        onDestinationSelected: (index) => setState(() => tab = index),
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.dashboard_outlined),
+            label: 'Dashboard',
+          ),
+          NavigationDestination(icon: Icon(Icons.show_chart), label: 'Trend'),
+          NavigationDestination(
+            icon: Icon(Icons.description_outlined),
+            label: 'Reports',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.download_outlined),
+            label: 'Download',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.settings_outlined),
+            label: 'Settings',
+          ),
+        ],
+      ),
+      body: Container(
+        decoration: BoxDecoration(
+          color: colors.surface,
+          gradient: RadialGradient(
+            center: const Alignment(-.5, -1.05),
+            radius: 1.2,
+            colors: [
+              colors.primary.withValues(alpha: isDark ? .30 : .14),
+              colors.surface,
+            ],
+          ),
         ),
-        NavigationDestination(icon: Icon(Icons.show_chart), label: 'Trend'),
-        NavigationDestination(
-          icon: Icon(Icons.description_outlined),
-          label: 'Reports',
-        ),
-        NavigationDestination(
-          icon: Icon(Icons.download_outlined),
-          label: 'Download',
-        ),
-        NavigationDestination(
-          icon: Icon(Icons.settings_outlined),
-          label: 'Settings',
-        ),
-      ],
-    ),
-    body: switch (tab) {
-      0 => _dashboard(),
-      1 => _trend(),
-      2 => _reports(),
-      3 => _download(),
-      _ => _settings(),
-    },
-  );
+        child: switch (tab) {
+          0 => _dashboard(),
+          1 => _trend(),
+          2 => _reports(),
+          3 => _download(),
+          _ => _settings(),
+        },
+      ),
+    );
+  }
 
   Widget _dashboard() {
     final voltage = store.voltageSeries;
     final temperature = store.temperatureSeries;
+    final compactHeight = MediaQuery.sizeOf(context).height <= 640;
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, kToolbarHeight + 24, 16, 28),
       children: [
-        _summary(),
+        _summary(compact: compactHeight),
         const SizedBox(height: 12),
         LayoutBuilder(
           builder: (context, constraints) {
@@ -263,7 +289,7 @@ class _VtmDemoShellState extends State<VtmDemoCalibrationScreen> {
               itemCount: 2,
               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: twoColumns ? 2 : 1,
-                mainAxisExtent: 204,
+                mainAxisExtent: compactHeight ? 164 : 204,
                 crossAxisSpacing: 12,
                 mainAxisSpacing: 12,
               ),
@@ -271,7 +297,7 @@ class _VtmDemoShellState extends State<VtmDemoCalibrationScreen> {
             );
           },
         ),
-        const SizedBox(height: 18),
+        SizedBox(height: compactHeight ? 12 : 18),
         Wrap(
           spacing: 8,
           runSpacing: 4,
@@ -333,13 +359,25 @@ class _VtmDemoShellState extends State<VtmDemoCalibrationScreen> {
           ],
         ),
         const SizedBox(height: 10),
-        FilledButton.icon(
+        _VtmActionButton(
           onPressed: _openCalibration,
-          icon: const Icon(Icons.tune),
-          label: const Text('Calibration'),
+          child: const Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.tune),
+              SizedBox(width: 8),
+              Text('Calibration'),
+            ],
+          ),
         ),
         const SizedBox(height: 8),
         OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size.fromHeight(50),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(22),
+            ),
+          ),
           onPressed: store.calibrationPassed ? _issueCertificate : null,
           icon: const Icon(Icons.verified),
           label: const Text('Issue Certificate'),
@@ -348,78 +386,112 @@ class _VtmDemoShellState extends State<VtmDemoCalibrationScreen> {
     );
   }
 
-  Widget _summary() => SizedBox(
-    height: 112,
-    child: Card(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        child: Column(
-          children: [
-            Expanded(
-              child: Row(
-                children: [
-                  CircleAvatar(
-                    radius: 21,
-                    backgroundColor: Theme.of(
-                      context,
-                    ).colorScheme.primary.withValues(alpha: .18),
-                    child: Icon(
-                      Icons.battery_charging_full,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
+  Widget _summary({bool compact = false}) => SizedBox(
+    height: compact ? 84 : 112,
+    child: _VtmGlassCard(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: compact
+          ? Row(
+              children: [
+                CircleAvatar(
+                  radius: 21,
+                  backgroundColor: Theme.of(
+                    context,
+                  ).colorScheme.primary.withValues(alpha: .18),
+                  child: Icon(
+                    Icons.battery_charging_full,
+                    color: Theme.of(context).colorScheme.primary,
                   ),
-                  const SizedBox(width: 12),
-                  const Expanded(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Battery Monitoring',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16,
-                          ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(child: _summaryLabels()),
+                const SizedBox(width: 8),
+                const _OnlinePill(),
+              ],
+            )
+          : Column(
+              children: [
+                Expanded(
+                  child: Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 21,
+                        backgroundColor: Theme.of(
+                          context,
+                        ).colorScheme.primary.withValues(alpha: .18),
+                        child: Icon(
+                          Icons.battery_charging_full,
+                          color: Theme.of(context).colorScheme.primary,
                         ),
-                        SizedBox(height: 2),
-                        Text(
-                          'Site: Lab Bench',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(child: _summaryLabels()),
+                    ],
                   ),
-                ],
-              ),
+                ),
+                const Align(
+                  alignment: Alignment.centerRight,
+                  child: _OnlinePill(),
+                ),
+              ],
             ),
-            const Align(alignment: Alignment.centerRight, child: _OnlinePill()),
-          ],
-        ),
-      ),
     ),
+  );
+
+  Widget _summaryLabels() => const Column(
+    mainAxisAlignment: MainAxisAlignment.center,
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        'Battery Monitoring',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+      ),
+      SizedBox(height: 2),
+      Text(
+        'Site: Lab Bench',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+    ],
   );
 
   Widget _battery(int index) {
     final reading = store.readings[index];
     final theme = Theme.of(context);
-    final primary = theme.colorScheme.primary;
+    final colors = theme.colorScheme;
     final time = reading['time'] as DateTime;
-    return Card(
+    return Container(
       clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(28),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: index == 0
+              ? [colors.primary, colors.tertiary]
+              : [colors.tertiary, colors.secondary],
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: colors.primary.withValues(alpha: .18),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Container(
-            color: primary,
+            color: Colors.white.withValues(alpha: .12),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
             child: Row(
               children: [
                 Icon(
                   Icons.battery_full,
-                  color: theme.colorScheme.onPrimary,
+                  color: Colors.white,
                   size: 19,
                 ),
                 const SizedBox(width: 5),
@@ -429,7 +501,7 @@ class _VtmDemoShellState extends State<VtmDemoCalibrationScreen> {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: theme.colorScheme.onPrimary,
+                      color: Colors.white,
                       fontWeight: FontWeight.w700,
                       fontSize: 13,
                     ),
@@ -439,7 +511,10 @@ class _VtmDemoShellState extends State<VtmDemoCalibrationScreen> {
             ),
           ),
           Expanded(
-            child: Padding(
+            child: Container(
+              color: colors.surfaceContainerHigh.withValues(
+                alpha: theme.brightness == Brightness.dark ? .72 : .88,
+              ),
               padding: const EdgeInsets.fromLTRB(12, 10, 12, 9),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -450,11 +525,9 @@ class _VtmDemoShellState extends State<VtmDemoCalibrationScreen> {
                     child: FittedBox(
                       alignment: Alignment.centerLeft,
                       fit: BoxFit.scaleDown,
-                      child: Text(
+                      child: _DotMatrixReading(
                         '${(reading['voltage'] as double).toStringAsFixed(2)} V',
-                        style: theme.textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.w800,
-                        ),
+                        style: theme.textTheme.headlineSmall,
                       ),
                     ),
                   ),
@@ -463,11 +536,9 @@ class _VtmDemoShellState extends State<VtmDemoCalibrationScreen> {
                     child: FittedBox(
                       alignment: Alignment.centerLeft,
                       fit: BoxFit.scaleDown,
-                      child: Text(
+                      child: _DotMatrixReading(
                         '${(reading['temperature'] as double).toStringAsFixed(1)} \u00B0C',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+                        style: theme.textTheme.titleMedium,
                       ),
                     ),
                   ),
@@ -519,8 +590,12 @@ class _VtmDemoShellState extends State<VtmDemoCalibrationScreen> {
     onChanged: (period) {
       if (period != null) store.setPeriod(period);
     },
-    decoration: const InputDecoration(
-      border: OutlineInputBorder(),
+    decoration: InputDecoration(
+      filled: true,
+      fillColor: Theme.of(context).colorScheme.surfaceContainerHigh.withValues(
+        alpha: Theme.of(context).brightness == Brightness.dark ? .76 : .92,
+      ),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(20)),
       labelText: 'Period',
       isDense: true,
     ),
@@ -530,7 +605,7 @@ class _VtmDemoShellState extends State<VtmDemoCalibrationScreen> {
     final voltage = store.voltageSeries;
     final temperature = store.temperatureSeries;
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, kToolbarHeight + 24, 16, 28),
       children: [
         Text(
           'Trend analysis',
@@ -578,7 +653,7 @@ class _VtmDemoShellState extends State<VtmDemoCalibrationScreen> {
   }
 
   Widget _reports() => ListView(
-    padding: const EdgeInsets.all(16),
+    padding: const EdgeInsets.fromLTRB(16, kToolbarHeight + 24, 16, 28),
     children: [
       _summary(),
       const SizedBox(height: 12),
@@ -605,7 +680,7 @@ class _VtmDemoShellState extends State<VtmDemoCalibrationScreen> {
   );
 
   Widget _download() => ListView(
-    padding: const EdgeInsets.all(16),
+    padding: const EdgeInsets.fromLTRB(16, kToolbarHeight + 24, 16, 28),
     children: [
       const Text('Demo exports are local previews only.'),
       FilledButton.icon(
@@ -638,45 +713,55 @@ class _VtmDemoShellState extends State<VtmDemoCalibrationScreen> {
   );
 
   Widget _settings() => ListView(
-    padding: const EdgeInsets.all(16),
+    padding: const EdgeInsets.fromLTRB(16, kToolbarHeight + 24, 16, 28),
     children: [
-      SwitchListTile(
-        title: const Text('Automatic simulated live updates'),
-        value: store.autoUpdate,
-        onChanged: (value) {
-          store.autoUpdate = value;
-          store.log('Auto updates ${value ? 'enabled' : 'disabled'}');
-        },
-      ),
-      DropdownButtonFormField<int>(
-        initialValue: store.updateSeconds,
-        items: [5, 10, 30]
-            .map(
-              (value) => DropdownMenuItem(
-                value: value,
-                child: Text('Every $value seconds'),
-              ),
-            )
-            .toList(),
-        onChanged: (value) {
-          if (value != null) {
-            store.updateSeconds = value;
-            store.log('Update frequency changed');
-          }
-        },
-        decoration: const InputDecoration(
-          labelText: 'Simulated update frequency',
+      _VtmGlassCard(
+        padding: const EdgeInsets.all(8),
+        child: SwitchListTile(
+          title: const Text('Automatic simulated live updates'),
+          value: store.autoUpdate,
+          onChanged: (value) {
+            store.autoUpdate = value;
+            store.log('Auto updates ${value ? 'enabled' : 'disabled'}');
+          },
         ),
       ),
-      FilledButton(
+      const SizedBox(height: 12),
+      _VtmGlassCard(
+        padding: const EdgeInsets.all(16),
+        child: DropdownButtonFormField<int>(
+          initialValue: store.updateSeconds,
+          items: [5, 10, 30]
+              .map(
+                (value) => DropdownMenuItem(
+                  value: value,
+                  child: Text('Every $value seconds'),
+                ),
+              )
+              .toList(),
+          onChanged: (value) {
+            if (value != null) {
+              store.updateSeconds = value;
+              store.log('Update frequency changed');
+            }
+          },
+          decoration: const InputDecoration(
+            labelText: 'Simulated update frequency',
+          ),
+        ),
+      ),
+      const SizedBox(height: 16),
+      _VtmActionButton(
         onPressed: () => _confirm('Reset readings', store.resetReadings),
         child: const Text('Reset VTM-TEST readings'),
       ),
-      FilledButton(
+      const SizedBox(height: 8),
+      _VtmActionButton(
         onPressed: () => _confirm('Reset calibration', store.resetCalibration),
         child: const Text('Reset calibration'),
       ),
-      FilledButton(
+      const SizedBox(height: 8),
+      _VtmActionButton(
         onPressed: () =>
             _confirm('Clear certificates', store.clearCertificates),
         child: const Text('Clear demo certificates'),
@@ -720,6 +805,92 @@ class _VtmDemoShellState extends State<VtmDemoCalibrationScreen> {
 
   static String _timeOfDay(DateTime time) =>
       '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
+}
+
+class _VtmGlassCard extends StatelessWidget {
+  const _VtmGlassCard({required this.child, this.padding});
+
+  final Widget child;
+  final EdgeInsetsGeometry? padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerHigh.withValues(
+          alpha: theme.brightness == Brightness.dark ? .78 : .92,
+        ),
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(color: colors.outlineVariant.withValues(alpha: .72)),
+        boxShadow: [
+          BoxShadow(
+            color: colors.shadow.withValues(
+              alpha: theme.brightness == Brightness.dark ? .16 : .08,
+            ),
+            blurRadius: 20,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
+      child: child,
+    );
+  }
+}
+
+class _DotMatrixReading extends StatelessWidget {
+  const _DotMatrixReading(this.value, {this.style});
+
+  final String value;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: value,
+    child: ExcludeSemantics(
+      child: Text(
+        value,
+        style: (style ?? Theme.of(context).textTheme.headlineSmall)?.copyWith(
+          fontFamily: 'monospace',
+          fontWeight: FontWeight.w800,
+          letterSpacing: 1.1,
+        ),
+      ),
+    ),
+  );
+}
+
+class _VtmActionButton extends StatelessWidget {
+  const _VtmActionButton({required this.onPressed, required this.child});
+
+  final VoidCallback? onPressed;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return SizedBox(
+      height: 50,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(22),
+          gradient: LinearGradient(colors: [colors.primary, colors.tertiary]),
+        ),
+        child: FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: Colors.transparent,
+            foregroundColor: colors.onPrimary,
+            shadowColor: Colors.transparent,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+          ),
+          onPressed: onPressed,
+          child: child,
+        ),
+      ),
+    );
+  }
 }
 
 /// Calibration entry is intentionally isolated to VTM-TEST in-memory state.
@@ -776,6 +947,11 @@ class _VtmTestCalibrationScreenState extends State<VtmTestCalibrationScreen> {
         context: context,
         barrierDismissible: false,
         builder: (dialogContext) => AlertDialog(
+          backgroundColor: Theme.of(
+            dialogContext,
+          ).colorScheme.surfaceContainerHigh,
+          surfaceTintColor: Colors.transparent,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
           title: const Row(
             children: [
               Icon(Icons.check_circle, color: Colors.green),
@@ -809,14 +985,64 @@ class _VtmTestCalibrationScreenState extends State<VtmTestCalibrationScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('VTM-TEST Calibration')),
-    body: SafeArea(
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Scaffold(
+    extendBodyBehindAppBar: true,
+    appBar: AppBar(
+      backgroundColor: Colors.transparent,
+      surfaceTintColor: Colors.transparent,
+      scrolledUnderElevation: 0,
+      title: const Text('VTM-TEST Calibration'),
+    ),
+    body: Container(
+      decoration: BoxDecoration(
+        color: colors.surface,
+        gradient: RadialGradient(
+          center: const Alignment(-.5, -1.05),
+          radius: 1.2,
+          colors: [
+            colors.primary.withValues(alpha: isDark ? .30 : .14),
+            colors.surface,
+          ],
+        ),
+      ),
+      child: SafeArea(
+        top: false,
       child: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, kToolbarHeight + 24, 16, 28),
           children: [
+            _VtmGlassCard(
+              padding: const EdgeInsets.all(20),
+              child: Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: colors.primaryContainer,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(Icons.tune, color: colors.onPrimaryContainer),
+                  ),
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: _DotMatrixReading(
+                      'VTM-TEST',
+                      style: TextStyle(fontSize: 18),
+                    ),
+                  ),
+                  Semantics(
+                    label: 'Calibration connection status: Online',
+                    child: _OnlinePill(),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
             Text(
               'Calibration values',
               style: Theme.of(
@@ -844,33 +1070,64 @@ class _VtmTestCalibrationScreenState extends State<VtmTestCalibrationScreen> {
               label: 'Temperature offset (°C)',
             ),
             const SizedBox(height: 20),
-            FilledButton.icon(
+            _VtmActionButton(
               onPressed: _submitting ? null : _completeCalibration,
-              icon: const Icon(Icons.check_circle_outline),
-              label: const Text('Complete Calibration'),
+              child: const Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.check_circle_outline),
+                  SizedBox(width: 8),
+                  Text('Complete Calibration'),
+                ],
+              ),
             ),
           ],
         ),
       ),
     ),
+    ),
   );
+  }
 
   Widget _offsetField({
     required TextEditingController controller,
     required String label,
-  }) => TextFormField(
-    controller: controller,
-    keyboardType: const TextInputType.numberWithOptions(
-      decimal: true,
-      signed: true,
+  }) => _VtmGlassCard(
+    child: TextFormField(
+      controller: controller,
+      keyboardType: const TextInputType.numberWithOptions(
+        decimal: true,
+        signed: true,
+      ),
+      textInputAction: TextInputAction.next,
+      autovalidateMode: AutovalidateMode.onUserInteraction,
+      decoration: InputDecoration(
+        labelText: label,
+        filled: true,
+        fillColor: Theme.of(context).colorScheme.surface.withValues(alpha: .38),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(20),
+          borderSide: BorderSide.none,
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(20),
+          borderSide: BorderSide(
+            color: Theme.of(context).colorScheme.outlineVariant.withValues(
+              alpha: .68,
+            ),
+          ),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(20),
+          borderSide: BorderSide(
+            color: Theme.of(context).colorScheme.primary,
+            width: 1.5,
+          ),
+        ),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+      ),
+      validator: (value) => _validateOffset(value, label),
     ),
-    textInputAction: TextInputAction.next,
-    autovalidateMode: AutovalidateMode.onUserInteraction,
-    decoration: InputDecoration(
-      labelText: label,
-      border: const OutlineInputBorder(),
-    ),
-    validator: (value) => _validateOffset(value, label),
   );
 
   static String _formatTimestamp(DateTime value) =>
@@ -930,10 +1187,10 @@ class _VtmChartCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
-        child: Column(
+    final colors = theme.colorScheme;
+    return _VtmGlassCard(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+      child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
@@ -961,9 +1218,9 @@ class _VtmChartCard extends StatelessWidget {
                 unit: unit,
                 period: period,
                 data: data,
-                primaryColor: theme.colorScheme.primary,
+                primaryColor: colors.primary,
                 secondaryColor: batteryTwoColor,
-                labelColor: theme.colorScheme.onSurfaceVariant,
+                labelColor: colors.onSurfaceVariant,
               ),
             ),
             if (summary != null) ...[
@@ -979,7 +1236,6 @@ class _VtmChartCard extends StatelessWidget {
             ],
           ],
         ),
-      ),
     );
   }
 }
@@ -1076,7 +1332,13 @@ class _VtmLineChart extends StatelessWidget {
           getDrawingHorizontalLine: (_) =>
               FlLine(color: labelColor.withValues(alpha: .18), strokeWidth: 1),
         ),
-        borderData: FlBorderData(show: false),
+        borderData: FlBorderData(
+          show: true,
+          border: Border(
+            left: BorderSide(color: labelColor.withValues(alpha: .42)),
+            bottom: BorderSide(color: labelColor.withValues(alpha: .42)),
+          ),
+        ),
         titlesData: FlTitlesData(
           topTitles: const AxisTitles(
             sideTitles: SideTitles(showTitles: false),
