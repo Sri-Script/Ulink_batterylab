@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' as material;
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:provider/provider.dart';
 
@@ -212,6 +213,9 @@ class _ProgrammerHomeScreenState extends State<ProgrammerHomeScreen> {
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        backgroundColor: Theme.of(dialogContext).colorScheme.surfaceContainerHigh,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
         icon: Icon(Icons.check_circle, color: Theme.of(dialogContext).colorScheme.primary, size: 40),
         title: const Text('Connection successful'),
         content: Text('Connected to ${context.read<ConnectionController>().deviceName(descriptor)}.'),
@@ -261,40 +265,170 @@ class _ProgrammerHomeScreenState extends State<ProgrammerHomeScreen> {
         : controller.deviceName(_descriptor(result));
     final devices = _nearby.values.toList()..sort((a, b) => b.rssi.compareTo(a.rssi));
     final demo = AppConfig.demoMode;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    // ignore: non_constant_identifier_names
+    Widget RadioListTile<T>({
+      required T value,
+      required Widget title,
+      required Widget subtitle,
+      bool isThreeLine = false,
+      Widget? secondary,
+    }) {
+      final selected = value == _selectedId;
+      return _DeviceTileShell(
+        selected: selected,
+        child: material.RadioListTile<T>(
+          value: value,
+          title: title,
+          subtitle: subtitle,
+          isThreeLine: isThreeLine,
+          selected: selected,
+          activeColor: selected ? colors.onPrimary : colors.primary,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          secondary: secondary,
+        ),
+      );
+    }
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 0,
         title: const Text('Program a Device'),
         actions: [
           IconButton(
             onPressed: _scanning || _connecting ? null : _scan,
-            icon: const Icon(Icons.refresh),
+            icon: const Icon(Icons.refresh_outlined),
             tooltip: 'Scan again',
           ),
         ],
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: RadioGroup<String>(
+      body: DecoratedBox(
+        decoration: BoxDecoration(
+          color: colors.surface,
+          gradient: RadialGradient(
+            center: const Alignment(-.48, -1.08),
+            radius: 1.08,
+            colors: [
+              const Color(0xFFFF7BAA).withValues(alpha: isDark ? .24 : .13),
+              const Color(0xFF8955D9).withValues(alpha: isDark ? .22 : .10),
+              colors.surface,
+            ],
+            stops: const [0, .42, 1],
+          ),
+        ),
+        child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, kToolbarHeight + 20, 16, 16),
+        child: Theme(
+          data: theme.copyWith(
+            cardTheme: theme.cardTheme.copyWith(
+              color: colors.surfaceContainerHigh.withValues(
+                alpha: isDark ? .84 : .95,
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(24),
+                side: BorderSide(
+                  color: colors.outlineVariant.withValues(alpha: .72),
+                ),
+              ),
+            ),
+            outlinedButtonTheme: OutlinedButtonThemeData(
+              style: OutlinedButton.styleFrom(
+                backgroundColor: colors.surfaceContainerHigh.withValues(
+                  alpha: isDark ? .78 : .92,
+                ),
+                minimumSize: const Size(0, 48),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(22),
+                ),
+                side: BorderSide(color: colors.outlineVariant.withValues(alpha: .8)),
+              ),
+            ),
+            filledButtonTheme: FilledButtonThemeData(
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(0, 48),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(22),
+                ),
+              ),
+            ),
+          ),
+          child: RadioGroup<String>(
           groupValue: _selectedId,
           onChanged: (value) {
             if (!demo && _connecting) return;
             setState(() => _selectedId = value);
           },
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          ListTile(contentPadding: EdgeInsets.zero, leading: Icon(demo || _adapterState == BluetoothAdapterState.on ? Icons.bluetooth_connected : Icons.bluetooth_disabled), title: Text(demo ? 'Demo Bluetooth mode' : _adapterMessage(_adapterState)), subtitle: Text(_status)),
+          _ProgrammerStatusHero(
+            demo: demo,
+            adapterState: _adapterState,
+            adapterMessage: _adapterMessage(_adapterState),
+            status: _status,
+          ),
           Card(child: ListTile(title: const Text('VTM-TEST'), subtitle: const Text('Demo device — no Bluetooth hardware required'), leading: const Icon(Icons.science), trailing: FilledButton(onPressed: _connecting ? null : _openVtmDemo, child: const Text('Open VTM Demo')))),
           if (_error != null) _ErrorBanner(message: _error!),
           if (_scanning || _connecting) const LinearProgressIndicator(),
           const SizedBox(height: 8),
           Text('Nearby BLE devices (${demo ? 1 : devices.length})', style: Theme.of(context).textTheme.titleMedium),
           const Text('Select a device to attempt a BLE connection.'),
-          Expanded(child: demo ? RadioListTile<String>(value: 'demo', title: const Text('ULINK-GW-TEST01'), subtitle: const Text('Demo gateway')) : devices.isEmpty ? const Center(child: Text('No BLE advertisements captured. Check debug logs, Bluetooth, and permissions, then scan again.')) : ListView.separated(itemCount: devices.length, separatorBuilder: (_, _) => const Divider(height: 1), itemBuilder: (_, index) {
+          Expanded(child: demo ? RadioListTile<String>(value: 'demo', title: const Text('ULINK-GW-TEST01'), subtitle: const Text('Demo gateway')) : devices.isEmpty ? _EmptyDeviceState(scanning: _scanning, adapterMessage: _adapterMessage(_adapterState)) : ListView.separated(itemCount: devices.length, separatorBuilder: (_, _) => const SizedBox(height: 8), itemBuilder: (_, index) {
             final result = devices[index]; final services = result.advertisementData.serviceUuids;
+            // ignore: non_constant_identifier_names
+            Widget RadioListTile<T>({
+              required T value,
+              required Widget title,
+              required Widget subtitle,
+              required bool isThreeLine,
+              required Widget secondary,
+            }) {
+              final selected = value == _selectedId;
+              final colors = Theme.of(context).colorScheme;
+              final signal = result.rssi >= -60
+                  ? Icons.signal_cellular_alt_outlined
+                  : result.rssi >= -75
+                  ? Icons.network_cell_outlined
+                  : Icons.signal_cellular_nodata_outlined;
+              return _DeviceTileShell(
+                selected: selected,
+                child: material.RadioListTile<T>(
+                  value: value,
+                  title: title,
+                  subtitle: subtitle,
+                  isThreeLine: isThreeLine,
+                  selected: selected,
+                  activeColor: selected ? colors.onPrimary : colors.primary,
+                  contentPadding: const EdgeInsets.fromLTRB(14, 6, 10, 6),
+                  secondary: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      IconTheme(
+                        data: IconThemeData(
+                          color: selected ? colors.onPrimary : colors.primary,
+                        ),
+                        child: secondary,
+                      ),
+                      const SizedBox(height: 6),
+                      Icon(
+                        signal,
+                        size: 18,
+                        color: selected ? colors.onPrimary : colors.primary,
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }
             return RadioListTile<String>(value: result.device.remoteId.str, title: Text(_name(result)), subtitle: Text('ID: ${result.device.remoteId.str}\nRSSI: ${result.rssi} dBm • services: ${services.isEmpty ? 'none advertised' : services.join(', ')}'), isThreeLine: true, secondary: const Icon(Icons.bluetooth));
           })),
-          OutlinedButton.icon(onPressed: _scanning || _connecting ? null : _scan, icon: const Icon(Icons.refresh), label: const Text('Scan again')),
+          OutlinedButton.icon(onPressed: _scanning || _connecting ? null : _scan, icon: const Icon(Icons.refresh_outlined), label: const Text('Scan again')),
           if (_selectedId != null) FilledButton.icon(onPressed: _connecting ? null : (demo ? _connectDemo : _connect), icon: const Icon(Icons.link), label: Text(_connecting ? 'Connecting / discovering…' : 'Connect selected device')),
           ]),
+          ),
+        ),
         ),
       ),
     );
@@ -304,6 +438,209 @@ class _ProgrammerHomeScreenState extends State<ProgrammerHomeScreen> {
 class _ErrorBanner extends StatelessWidget {
   const _ErrorBanner({required this.message});
   final String message;
+
   @override
-  Widget build(BuildContext context) => Container(margin: const EdgeInsets.only(bottom: 8), padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: Theme.of(context).colorScheme.errorContainer, borderRadius: BorderRadius.circular(8)), child: Text(message, style: TextStyle(color: Theme.of(context).colorScheme.onErrorContainer)));
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: colors.errorContainer.withValues(alpha: .82),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: colors.error.withValues(alpha: .28)),
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.error_outline, color: colors.error),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                message,
+                style: TextStyle(color: colors.onErrorContainer),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ProgrammerStatusHero extends StatelessWidget {
+  const _ProgrammerStatusHero({
+    required this.demo,
+    required this.adapterState,
+    required this.adapterMessage,
+    required this.status,
+  });
+
+  final bool demo;
+  final BluetoothAdapterState adapterState;
+  final String adapterMessage;
+  final String status;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final ready = demo || adapterState == BluetoothAdapterState.on;
+    final accent = ready ? colors.primary : colors.error;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerHigh.withValues(alpha: .84),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: accent.withValues(alpha: .26)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: accent.withValues(alpha: .14),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Icon(
+              ready
+                  ? Icons.bluetooth_connected_outlined
+                  : Icons.bluetooth_disabled_outlined,
+              color: accent,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  demo ? 'Demo Bluetooth mode' : adapterMessage,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  status,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Semantics(
+            label: ready ? 'Bluetooth ready' : 'Bluetooth needs attention',
+            child: Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(color: accent, shape: BoxShape.circle),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DeviceTileShell extends StatelessWidget {
+  const _DeviceTileShell({required this.selected, required this.child});
+
+  final bool selected;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: selected ? null : colors.surfaceContainerHigh.withValues(alpha: .86),
+        gradient: selected
+            ? const LinearGradient(
+                colors: [Color(0xFFCA5B9C), Color(0xFF7650BB)],
+              )
+            : null,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(
+          color: selected
+              ? Colors.white.withValues(alpha: .26)
+              : colors.outlineVariant.withValues(alpha: .72),
+        ),
+      ),
+      child: child,
+    );
+  }
+}
+
+class _EmptyDeviceState extends StatelessWidget {
+  const _EmptyDeviceState({
+    required this.scanning,
+    required this.adapterMessage,
+  });
+
+  final bool scanning;
+  final String adapterMessage;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: constraints.maxHeight),
+          child: Center(
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                color: colors.surfaceContainerHigh.withValues(alpha: .78),
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(
+                  color: colors.outlineVariant.withValues(alpha: .72),
+                ),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    scanning
+                        ? Icons.bluetooth_searching_outlined
+                        : Icons.bluetooth_disabled_outlined,
+                    size: 36,
+                    color: colors.primary,
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    scanning
+                        ? 'Looking for BLE devices'
+                        : 'No BLE devices captured',
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    scanning
+                        ? 'Keep the gateway nearby while the scan completes.'
+                        : '$adapterMessage Check Bluetooth and permissions, then scan again.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: colors.onSurfaceVariant),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
