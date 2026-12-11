@@ -224,42 +224,133 @@ class _EmulateUlinkScreenState extends State<EmulateUlinkScreen> {
       : 'Ulink request failed: $error';
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Emulate Ulink')),
-    body: SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Text(
-            'Standalone Ulink IoT gateway emulator',
-            style: Theme.of(context).textTheme.titleMedium,
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    return Theme(
+      data: theme.copyWith(
+        cardTheme: theme.cardTheme.copyWith(
+          color: colors.surfaceContainerHigh.withValues(alpha: isDark ? .84 : .95),
+          surfaceTintColor: Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+            side: BorderSide(color: colors.outlineVariant.withValues(alpha: .72)),
           ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _uCodeController,
-            decoration: const InputDecoration(labelText: 'UCode'),
+        ),
+        inputDecorationTheme: theme.inputDecorationTheme.copyWith(
+          filled: true,
+          fillColor: colors.surfaceContainerHigh.withValues(
+            alpha: isDark ? .84 : .95,
           ),
-          const SizedBox(height: 8),
-          FilledButton.icon(
-            onPressed: _isFetching ? null : _fetchSettings,
-            icon: _isFetching
-                ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator())
-                : const Icon(Icons.download),
-            label: const Text('Fetch Settings'),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(18),
+            borderSide: BorderSide(color: colors.outlineVariant),
           ),
-          if (_error != null) ...[
-            const SizedBox(height: 12),
-            _MessageBanner(message: _error!, isWarning: false),
-          ],
-          if (_settings != null) ..._settingsContent(_settings!),
-          if (_requestJson != null || _responseJson != null) ...[
-            const SizedBox(height: 16),
-            _RawPayloadPanel(requestJson: _requestJson, responseJson: _responseJson),
-          ],
-        ],
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(18),
+            borderSide: BorderSide(color: colors.outlineVariant),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(18),
+            borderSide: BorderSide(color: colors.primary, width: 1.5),
+          ),
+        ),
+        switchTheme: SwitchThemeData(
+          thumbColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.selected)
+                ? colors.onPrimary
+                : colors.onSurfaceVariant,
+          ),
+          trackColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.selected)
+                ? colors.primary
+                : colors.surfaceContainerHighest,
+          ),
+        ),
       ),
-    ),
-  );
+      child: Scaffold(
+        extendBodyBehindAppBar: true,
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          surfaceTintColor: Colors.transparent,
+          scrolledUnderElevation: 0,
+          title: const Text('Emulate Ulink'),
+        ),
+        body: DecoratedBox(
+          decoration: BoxDecoration(
+            color: colors.surface,
+            gradient: RadialGradient(
+              center: const Alignment(-.48, -1.08),
+              radius: 1.08,
+              colors: [
+                const Color(0xFFFF7BAA).withValues(alpha: isDark ? .24 : .13),
+                const Color(0xFF8955D9).withValues(alpha: isDark ? .22 : .10),
+                colors.surface,
+              ],
+              stops: const [0, .36, 1],
+            ),
+          ),
+          child: SafeArea(
+            top: false,
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, kToolbarHeight + 22, 16, 28),
+              children: [
+                Text(
+                  'Standalone Ulink IoT gateway emulator',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                _EmulatorMetricTiles(
+                  fetching: _isFetching,
+                  sending: _isSending,
+                  settings: _settings,
+                ),
+                const SizedBox(height: 12),
+                _GlassCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      TextField(
+                        controller: _uCodeController,
+                        decoration: const InputDecoration(labelText: 'UCode'),
+                      ),
+                      const SizedBox(height: 10),
+                      _GradientActionButton(
+                        onPressed: _isFetching ? null : _fetchSettings,
+                        icon: _isFetching
+                            ? const SizedBox.square(
+                                dimension: 18,
+                                child: CircularProgressIndicator(),
+                              )
+                            : const Icon(Icons.download_outlined),
+                        label: 'Fetch Settings',
+                      ),
+                    ],
+                  ),
+                ),
+                if (_error != null) ...[
+                  const SizedBox(height: 12),
+                  _MessageBanner(message: _error!, isWarning: false),
+                ],
+                if (_settings != null) ..._settingsContent(_settings!),
+                if (_requestJson != null || _responseJson != null) ...[
+                  const SizedBox(height: 16),
+                  _RawPayloadPanel(
+                    requestJson: _requestJson,
+                    responseJson: _responseJson,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   List<Widget> _settingsContent(UlinkSettingsResponse settings) => <Widget>[
     const SizedBox(height: 16),
@@ -268,79 +359,119 @@ class _EmulateUlinkScreenState extends State<EmulateUlinkScreen> {
         message: 'This Ulink is inactive. You can still test PostRecord manually.',
         isWarning: true,
       ),
-    Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Fetched settings', style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 8),
-            Text('IsActive: ${settings.isActive}'),
-            Text('AppType: ${settings.appType}'),
-            Text('CallbackInterval: ${settings.callbackInterval} ms'),
-            Text('SendMessageInterval: ${settings.sendMessageInterval} ms'),
-            Text('Devices: ${settings.deviceCount}'),
-          ],
-        ),
+    _GlassCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Fetched settings', style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 8),
+          Text('IsActive: ${settings.isActive}'),
+          Text('AppType: ${settings.appType}'),
+          Text('CallbackInterval: ${settings.callbackInterval} ms'),
+          Text('SendMessageInterval: ${settings.sendMessageInterval} ms'),
+          Text('Devices: ${settings.deviceCount}'),
+        ],
       ),
     ),
     const SizedBox(height: 12),
-    TextField(
-      controller: _uidController,
-      keyboardType: TextInputType.number,
-      decoration: const InputDecoration(labelText: 'UID'),
-    ),
-    SwitchListTile(
-      contentPadding: EdgeInsets.zero,
-      title: const Text('Auto-randomize values'),
-      subtitle: const Text('Apply a small random walk before each record is sent.'),
-      value: _autoRandomize,
-      onChanged: (value) => setState(() => _autoRandomize = value),
-    ),
-    const Divider(),
-    Text('Relay states', style: Theme.of(context).textTheme.titleMedium),
-    SwitchListTile(
-      contentPadding: EdgeInsets.zero,
-      title: const Text('RelayState1'),
-      value: _relayState1,
-      onChanged: (value) => setState(() => _relayState1 = value),
-    ),
-    SwitchListTile(
-      contentPadding: EdgeInsets.zero,
-      title: const Text('RelayState2'),
-      value: _relayState2,
-      onChanged: (value) => setState(() => _relayState2 = value),
-    ),
-    const Divider(),
-    Text('Input statuses', style: Theme.of(context).textTheme.titleMedium),
-    for (var index = 0; index < _inputStatuses.length; index++)
-      SwitchListTile(
-        contentPadding: EdgeInsets.zero,
-        title: Text('InputStatus${index + 1}'),
-        value: _inputStatuses[index],
-        onChanged: (value) => setState(() => _inputStatuses[index] = value),
+    _GlassCard(
+      child: Column(
+        children: [
+          TextField(
+            controller: _uidController,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(labelText: 'UID'),
+          ),
+          const SizedBox(height: 6),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Auto-randomize values'),
+            subtitle: const Text(
+              'Apply a small random walk before each record is sent.',
+            ),
+            value: _autoRandomize,
+            onChanged: (value) => setState(() => _autoRandomize = value),
+          ),
+        ],
       ),
-    const Divider(),
-    Text('Devices and parameters', style: Theme.of(context).textTheme.titleMedium),
-    const SizedBox(height: 8),
-    for (final device in settings.devices) _deviceCard(device),
-    const SizedBox(height: 8),
-    FilledButton.icon(
-      onPressed: _isSending ? null : _sendNow,
-      icon: _isSending
-          ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator())
-          : const Icon(Icons.send),
-      label: const Text('Send Now'),
     ),
-    SwitchListTile(
-      contentPadding: EdgeInsets.zero,
-      title: const Text('Start Continuous Emulation'),
-      subtitle: Text(
-        'Repeats every ${settings.sendMessageInterval > 0 ? settings.sendMessageInterval : 60000} ms.',
+    const SizedBox(height: 12),
+    _GlassCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Relay states', style: Theme.of(context).textTheme.titleMedium),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('RelayState1'),
+            value: _relayState1,
+            onChanged: (value) => setState(() => _relayState1 = value),
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('RelayState2'),
+            value: _relayState2,
+            onChanged: (value) => setState(() => _relayState2 = value),
+          ),
+        ],
       ),
-      value: _continuous,
-      onChanged: _setContinuous,
+    ),
+    const SizedBox(height: 12),
+    _GlassCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Input statuses', style: Theme.of(context).textTheme.titleMedium),
+          for (var index = 0; index < _inputStatuses.length; index++)
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text('InputStatus${index + 1}'),
+              value: _inputStatuses[index],
+              onChanged: (value) => setState(() => _inputStatuses[index] = value),
+            ),
+        ],
+      ),
+    ),
+    const SizedBox(height: 12),
+    _GlassCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Devices and parameters',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: 8),
+          for (final device in settings.devices) _deviceCard(device),
+        ],
+      ),
+    ),
+    const SizedBox(height: 12),
+    _GlassCard(
+      child: Column(
+        children: [
+          _GradientActionButton(
+            onPressed: _isSending ? null : _sendNow,
+            icon: _isSending
+                ? const SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(),
+                  )
+                : const Icon(Icons.send_outlined),
+            label: 'Send Now',
+          ),
+          const SizedBox(height: 6),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Start Continuous Emulation'),
+            subtitle: Text(
+              'Repeats every ${settings.sendMessageInterval > 0 ? settings.sendMessageInterval : 60000} ms.',
+            ),
+            value: _continuous,
+            onChanged: _setContinuous,
+          ),
+        ],
+      ),
     ),
     if (_lastPostResponse != null) _commandCard(_lastPostResponse!),
   ];
@@ -410,7 +541,8 @@ class _MessageBanner extends StatelessWidget {
     color: isWarning
         ? Theme.of(context).colorScheme.tertiaryContainer
         : Theme.of(context).colorScheme.errorContainer,
-    borderRadius: BorderRadius.circular(8),
+    surfaceTintColor: Colors.transparent,
+    borderRadius: BorderRadius.circular(20),
     child: Padding(
       padding: const EdgeInsets.all(12),
       child: Row(
@@ -431,26 +563,251 @@ class _RawPayloadPanel extends StatelessWidget {
   final String? responseJson;
 
   @override
-  Widget build(BuildContext context) => Card(
-    child: ExpansionTile(
-      title: const Text('Raw request and response JSON'),
-      childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-      children: [
-        if (requestJson != null) _jsonBlock(context, 'Request', requestJson!),
-        if (responseJson != null) _jsonBlock(context, 'Response', responseJson!),
-      ],
-    ),
-  );
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      decoration: BoxDecoration(
+        color: const Color(0xFF14111E),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: colors.outlineVariant.withValues(alpha: .8)),
+      ),
+      child: ExpansionTile(
+        iconColor: Colors.white,
+        collapsedIconColor: Colors.white,
+        textColor: Colors.white,
+        collapsedTextColor: Colors.white,
+        title: const Text('Raw request and response JSON'),
+        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        children: [
+          if (requestJson != null) _jsonBlock(context, 'Request', requestJson!),
+          if (responseJson != null) _jsonBlock(context, 'Response', responseJson!),
+        ],
+      ),
+    );
+  }
 
   Widget _jsonBlock(BuildContext context, String label, String json) => Padding(
     padding: const EdgeInsets.only(top: 12),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: Theme.of(context).textTheme.titleSmall),
-        const SizedBox(height: 4),
-        SelectableText(json, style: const TextStyle(fontFamily: 'monospace')),
+        Text(
+          label,
+          style: Theme.of(context).textTheme.titleSmall?.copyWith(
+            color: Colors.white,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: const Color(0xFF0B0A10),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: SelectableText(
+            json,
+            style: const TextStyle(
+              color: Color(0xFFF4EEFF),
+              fontFamily: 'monospace',
+              fontSize: 12,
+              height: 1.45,
+            ),
+          ),
+        ),
       ],
     ),
   );
+}
+
+class _GlassCard extends StatelessWidget {
+  const _GlassCard({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerHigh.withValues(alpha: isDark ? .84 : .95),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: colors.outlineVariant.withValues(alpha: .72)),
+      ),
+      child: child,
+    );
+  }
+}
+
+class _EmulatorMetricTiles extends StatelessWidget {
+  const _EmulatorMetricTiles({
+    required this.fetching,
+    required this.sending,
+    required this.settings,
+  });
+
+  final bool fetching;
+  final bool sending;
+  final UlinkSettingsResponse? settings;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final state = sending
+        ? 'Sending'
+        : fetching
+        ? 'Fetching'
+        : settings == null
+        ? 'Idle'
+        : 'Ready';
+    final stateIcon = sending
+        ? Icons.send_outlined
+        : fetching
+        ? Icons.downloading_outlined
+        : settings == null
+        ? Icons.pause_circle_outline
+        : Icons.check_circle_outline;
+    return Row(
+      children: [
+        Expanded(
+          child: _MetricTile(
+            icon: stateIcon,
+            label: 'Emulator',
+            value: state,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: _MetricTile(
+            icon: Icons.memory_outlined,
+            label: 'Devices',
+            value: settings == null ? 'Not loaded' : '${settings!.deviceCount}',
+            accent: colors.tertiary,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _MetricTile extends StatelessWidget {
+  const _MetricTile({
+    required this.icon,
+    required this.label,
+    required this.value,
+    this.accent,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+  final Color? accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final tileAccent = accent ?? colors.primary;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFFCA5B9C), Color(0xFF7650BB)],
+        ),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 20, color: tileAccent == colors.primary ? Colors.white : tileAccent),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  label,
+                  style: const TextStyle(color: Colors.white70, fontSize: 12),
+                ),
+                Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _GradientActionButton extends StatelessWidget {
+  const _GradientActionButton({
+    required this.onPressed,
+    required this.icon,
+    required this.label,
+  });
+
+  final VoidCallback? onPressed;
+  final Widget icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final enabled = onPressed != null;
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: label,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: enabled ? null : colors.surfaceContainerHighest,
+          gradient: enabled
+              ? const LinearGradient(
+                  colors: [Color(0xFFCA5B9C), Color(0xFF7650BB)],
+                )
+              : null,
+          borderRadius: BorderRadius.circular(22),
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onPressed,
+            borderRadius: BorderRadius.circular(22),
+            child: SizedBox(
+              height: 48,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  IconTheme(
+                    data: IconThemeData(
+                      color: enabled ? Colors.white : colors.onSurfaceVariant,
+                    ),
+                    child: icon,
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    label,
+                    style: TextStyle(
+                      color: enabled ? Colors.white : colors.onSurfaceVariant,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
