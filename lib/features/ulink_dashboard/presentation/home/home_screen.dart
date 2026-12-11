@@ -56,61 +56,59 @@ class _HomeScreenState extends State<HomeScreen> {
             button: true,
             child: AppCard(
               accent: true,
+              padding: const EdgeInsets.all(AppTokens.s16),
               child: Material(
                 color: Theme.of(
                   context,
                 ).colorScheme.surface.withValues(alpha: 0),
                 child: InkWell(
                   onTap: widget.onOpenSettings,
-                  borderRadius: BorderRadius.circular(AppTokens.r16),
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppTokens.s16),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 48,
-                          height: 48,
-                          decoration: BoxDecoration(
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.primary.withValues(alpha: .12),
-                            shape: BoxShape.circle,
+                  borderRadius: BorderRadius.circular(AppTokens.r20),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFFFF7BAA), Color(0xFF8955D9)],
                           ),
-                          child: Icon(
-                            Icons.bluetooth_searching,
-                            color: Theme.of(context).colorScheme.primary,
-                          ),
+                          borderRadius: BorderRadius.circular(AppTokens.r16),
                         ),
-                        const SizedBox(width: AppTokens.s12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Connect to Ulink Settings',
-                                style: Theme.of(context).textTheme.titleMedium,
+                        child: const Icon(
+                          Icons.bluetooth_searching_outlined,
+                          color: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(width: AppTokens.s12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Connect to Ulink Settings',
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                            const SizedBox(height: AppTokens.s4),
+                            Text(
+                              'Find a Ulink and manage its settings.',
+                              style: TextStyle(
+                                color: Theme.of(
+                                  context,
+                                ).extension<UlinkThemeTokens>()!.textMuted,
                               ),
-                              const SizedBox(height: AppTokens.s4),
-                              Text(
-                                'Find a Ulink and manage its settings.',
-                                style: TextStyle(
-                                  color: Theme.of(
-                                    context,
-                                  ).extension<UlinkThemeTokens>()!.textMuted,
-                                ),
-                              ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: AppTokens.s8),
-                        const Flexible(
-                          child: StatusChip(
-                            label: 'Disconnected',
-                            icon: Icons.bluetooth_disabled,
-                          ),
+                      ),
+                      const SizedBox(width: AppTokens.s8),
+                      const Flexible(
+                        child: StatusChip(
+                          label: 'Disconnected',
+                          icon: Icons.bluetooth_disabled_outlined,
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -158,9 +156,17 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: AppTokens.s12),
             TextField(
               onChanged: (value) => setState(() => _query = value),
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 prefixIcon: Icon(Icons.search),
                 hintText: 'Search companies',
+                filled: true,
+                fillColor: Theme.of(
+                  context,
+                ).colorScheme.surfaceContainerHigh.withValues(alpha: .9),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(AppTokens.r16),
+                  borderSide: BorderSide.none,
+                ),
               ),
             ),
           ],
@@ -176,6 +182,7 @@ class _HomeScreenState extends State<HomeScreen> {
             (company) => Padding(
               padding: const EdgeInsets.only(top: AppTokens.s8),
               child: AppCard(
+                solid: true,
                 child: ListTile(
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: AppTokens.s16,
@@ -239,6 +246,7 @@ class _HomeScreenState extends State<HomeScreen> {
             (ulink) => Padding(
               padding: const EdgeInsets.only(top: AppTokens.s8),
               child: AppCard(
+                solid: true,
                 child: ListTile(
                   leading: Icon(
                     Icons.memory_outlined,
