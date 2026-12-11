@@ -62,37 +62,36 @@ class _BatteryLabAppState extends State<BatteryLabApp> {
       theme: ThemeData(
         brightness: Brightness.dark,
         colorScheme: const ColorScheme.dark(
-          primary: Color(0xFF2EC6D6),
-          onPrimary: Color(0xFF102124),
-          secondary: Color(0xFF2EC6D6),
-          onSecondary: Color(0xFF102124),
-          surface: Color(0xFF2D3033),
-          onSurface: Color(0xFFE2E4E5),
-          error: Color(0xFFFF5C68),
-          onError: Color(0xFF250006),
+          primary: Color(0xFFD88CE6),
+          onPrimary: Color(0xFF1A0B2E),
+          secondary: Color(0xFFD88CE6),
+          onSecondary: Color(0xFF1A0B2E),
+          surface: Color(0xFF14112A),
+          onSurface: Color(0xFFF3EEFA),
+          error: Color(0xFFFF7A93),
+          onError: Color(0xFF2B0610),
         ),
-        scaffoldBackgroundColor: const Color(0xFF1B1D1F),
+        scaffoldBackgroundColor: const Color(0xFF080815),
         useMaterial3: true,
         inputDecorationTheme: const InputDecorationTheme(
           filled: true,
-          fillColor: Color(0xFF35383B),
+          fillColor: Color(0xFF1D1838),
           border: OutlineInputBorder(),
         ),
         cardTheme: const CardThemeData(
           margin: EdgeInsets.zero,
-          color: Color(0xFF303336),
+          color: Color(0xFF14112A),
         ),
         appBarTheme: const AppBarTheme(
-          backgroundColor: Color(0xFF242729),
-          foregroundColor: Color(0xFFE2E4E5),
+          backgroundColor: Color(0xFF0E0C20),
+          foregroundColor: Color(0xFFF3EEFA),
         ),
-        dividerColor: const Color(0xFF4A4E51),
+        dividerColor: const Color(0xFF2E2756),
       ),
       home: const ArchitectureChoiceScreen(),
     ),
   );
 }
-
 class _LaunchGate extends StatefulWidget {
   const _LaunchGate({required this.onServicesReady});
 
